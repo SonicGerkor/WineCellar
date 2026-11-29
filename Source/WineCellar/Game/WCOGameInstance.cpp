@@ -12,9 +12,7 @@ FString UWCOGameInstance::GetSlotName(int32 SlotIndex) const
 void UWCOGameInstance::CreateNewGame(int32 SlotIndex, const FString& CustomSaveName)
 {
 	// 1. Create a brand new, empty SaveGame object
-	UWCOSaveGame* NewSave = Cast<UWCOSaveGame>(UGameplayStatics::CreateSaveGameObject(UWCOSaveGame::StaticClass()));
-	
-	if (NewSave)
+	if (UWCOSaveGame* NewSave = Cast<UWCOSaveGame>(UGameplayStatics::CreateSaveGameObject(UWCOSaveGame::StaticClass())))
 	{
 		// 2. Set the initial defaults
 		NewSave->SaveSlotName = CustomSaveName;

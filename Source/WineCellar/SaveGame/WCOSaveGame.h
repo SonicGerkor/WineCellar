@@ -34,6 +34,8 @@ class WINECELLAR_API UWCOSaveGame : public USaveGame
 
 public:
 
+	UWCOSaveGame();
+	
 	// The custom name the player typed in (e.g., "My Awesome Cellar")
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Save Data")
 	FString SaveSlotName;

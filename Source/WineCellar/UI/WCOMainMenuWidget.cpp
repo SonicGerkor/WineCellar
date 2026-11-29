@@ -1,9 +1,14 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "WCOMainMenuWidget.h"
+
+#include "WCOButtonWidget.h"
+#include "WCOCreditsMenuWidget.h"
+#include "WCOSettingsMenuWidget.h"
 #include "Components/Button.h"
 #include "Kismet/GameplayStatics.h"
 #include "WineCellar/Game/WCOGameInstance.h"
+#include "WineCellar/SaveGame/WCOSaveMenuWidget.h"
 
 void UWCOMainMenuWidget::NativeConstruct()
 {
@@ -36,9 +41,13 @@ void UWCOMainMenuWidget::NativeConstruct()
 
 void UWCOMainMenuWidget::OnNewGameClicked()
 {
-	// 1. Grab the Master UI instance from your HUD
-	// 2. Instantiate your USaveMenuWidget
-	// 3. Call MasterUIInstance->PushWidgetToOverlay(SaveMenuWidget)
+	if (SaveMenuClass)
+	{
+		if (UWCOSaveMenuWidget* SaveMenu = CreateWidget<UWCOSaveMenuWidget>(GetWorld(), SaveMenuClass))
+		{
+			SaveMenu->AddToViewport(10);
+		}
+	}
 }
 
 void UWCOMainMenuWidget::OnContinueClicked()
@@ -69,15 +78,32 @@ void UWCOMainMenuWidget::OnLoadGameClicked()
 
 void UWCOMainMenuWidget::OnSettingsClicked()
 {
-	// Push Settings widget
+	if (SettingsMenuClass)
+	{
+		// Update the cast to your custom class
+		if (UWCOSettingsMenuWidget* SettingsMenu = CreateWidget<UWCOSettingsMenuWidget>(GetWorld(), SettingsMenuClass))
+		{
+			SettingsMenu->AddToViewport(10); 
+		}
+	}
 }
 
 void UWCOMainMenuWidget::OnCreditsClicked()
 {
-	// Push a WBP_Credits widget to the MasterUI overlay later!
+	if (CreditsMenuClass)
+	{
+		// Update the cast to your custom class
+		if (UWCOCreditsMenuWidget* CreditsMenu = CreateWidget<UWCOCreditsMenuWidget>(GetWorld(), CreditsMenuClass))
+		{
+			CreditsMenu->AddToViewport(10); 
+		}
+	}
 }
 
 void UWCOMainMenuWidget::OnQuitClicked()
 {
-	// Quit game
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true);
+	}
 }

@@ -6,7 +6,10 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOMainMenuWidget.generated.h"
 
-class UButton;
+class UWCOButtonWidget;
+class UWCOSaveMenuWidget;
+class UWCOSettingsMenuWidget;
+class UWCOCreditsMenuWidget;
 
 UCLASS()
 class WINECELLAR_API UWCOMainMenuWidget : public UUserWidget
@@ -16,24 +19,33 @@ class WINECELLAR_API UWCOMainMenuWidget : public UUserWidget
 protected:
 	
 	virtual void NativeConstruct() override;
-
-	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_NewGame;
 	
 	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_Continue;
-
-	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_LoadGame; 
-
-	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_Settings;
+	UWCOButtonWidget* Btn_Continue;
 	
 	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_Credits;
+	UWCOButtonWidget* Btn_NewGame;
 
 	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_Quit;
+	UWCOButtonWidget* Btn_LoadGame;
+
+	UPROPERTY(meta = (BindWidget))
+	UWCOButtonWidget* Btn_Settings;
+	
+	UPROPERTY(meta = (BindWidget))
+	UWCOButtonWidget* Btn_Credits;
+
+	UPROPERTY(meta = (BindWidget))
+	UWCOButtonWidget* Btn_Quit;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UWCOSaveMenuWidget> SaveMenuClass;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UWCOSettingsMenuWidget> SettingsMenuClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UWCOCreditsMenuWidget> CreditsMenuClass;
 
 private:
 	
