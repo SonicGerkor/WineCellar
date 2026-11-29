@@ -3,7 +3,11 @@
 #include "WCOSettingsMenuWidget.h"
 #include "WCOButtonWidget.h"
 #include "Components/ComboBoxString.h"
+#include "Components/Slider.h"
 #include "GameFramework/GameUserSettings.h"
+#include "WineCellar/Audio/WCOAudioSubsystem.h"
+#include "WineCellar/Game/WCOGameInstance.h"
+#include "WineCellar/SaveGame/WCOSaveGame.h"
 
 void UWCOSettingsMenuWidget::NativeConstruct()
 {
@@ -31,7 +35,22 @@ void UWCOSettingsMenuWidget::NativeConstruct()
 		Combo_Resolution->SetSelectedIndex(0); // Default to 1080p for now
 	}
 
-	// (Audio Sliders don't need population, just set their default values in the Editor from 0.0 to 1.0)
+	if (UWCOAudioSubsystem* AudioSub = GetGameInstance()->GetSubsystem<UWCOAudioSubsystem>())
+	{
+		AudioSub->InitializeSubmixes(MasterMusicSubmix, MasterFXSubmix);
+
+		if (Slider_Music)
+		{
+			Slider_Music->SetValue(AudioSub->GetMusicVolume());
+			Slider_Music->OnValueChanged.AddDynamic(this, &UWCOSettingsMenuWidget::OnMusicSliderChanged);
+		}
+
+		if (Slider_FX)
+		{
+			Slider_FX->SetValue(AudioSub->GetFXVolume());
+			Slider_FX->OnValueChanged.AddDynamic(this, &UWCOSettingsMenuWidget::OnFXSliderChanged);
+		}
+	}
 }
 
 void UWCOSettingsMenuWidget::PopulateQualityDropdown(UComboBoxString* TargetComboBox)
@@ -80,7 +99,37 @@ void UWCOSettingsMenuWidget::OnApplyClicked()
 		UserSettings->ApplySettings(false);
 	}
 	
-	// Audio Slider implementation will go here once you set up your WCOSoundManager
+	if (const UWCOAudioSubsystem* AudioSub = GetGameInstance()->GetSubsystem<UWCOAudioSubsystem>())
+	{
+		if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
+		{
+			if (GI->CurrentSaveData)
+			{
+				// Copy the live volumes from the subsystem into the save object
+				GI->CurrentSaveData->MasterMusicVolume = AudioSub->GetMusicVolume();
+				GI->CurrentSaveData->MasterFXVolume = AudioSub->GetFXVolume();
+
+				// Tell the Game Instance to write the updated object to the hard drive
+				GI->SaveGame();
+			}
+		}
+	}
+}
+
+void UWCOSettingsMenuWidget::OnMusicSliderChanged(const float Value)
+{
+	if (UWCOAudioSubsystem* AudioSub = GetGameInstance()->GetSubsystem<UWCOAudioSubsystem>())
+	{
+		AudioSub->SetMusicVolume(Value);
+	}
+}
+
+void UWCOSettingsMenuWidget::OnFXSliderChanged(const float Value)
+{
+	if (UWCOAudioSubsystem* AudioSub = GetGameInstance()->GetSubsystem<UWCOAudioSubsystem>())
+	{
+		AudioSub->SetFXVolume(Value);
+	}
 }
 
 void UWCOSettingsMenuWidget::OnBackClicked()

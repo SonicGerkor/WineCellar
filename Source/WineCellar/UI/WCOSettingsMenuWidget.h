@@ -46,6 +46,12 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UWCOButtonWidget* Btn_Back;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "Audio")
+	USoundSubmix* MasterMusicSubmix;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Audio")
+	USoundSubmix* MasterFXSubmix;
 
 private:
 	
@@ -54,6 +60,12 @@ private:
 		
 	UFUNCTION() 
 	void OnBackClicked();
+	
+	UFUNCTION() 
+	void OnMusicSliderChanged(const float Value);
+	
+	UFUNCTION() 
+	void OnFXSliderChanged(const float Value);
 	
 	// Helper function to populate the Low/Medium/High/Epic dropdowns
 	void PopulateQualityDropdown(UComboBoxString* TargetComboBox);

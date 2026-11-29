@@ -55,4 +55,10 @@ public:
 	// The array that will hold the math for all 2,000 bottles
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Save Data|Cellar")
 	TArray<FSavedBottleData> SavedBottles;
+	
+	UPROPERTY(VisibleAnywhere, Category = "Audio Settings")
+	float MasterMusicVolume;
+
+	UPROPERTY(VisibleAnywhere, Category = "Audio Settings")
+	float MasterFXVolume;
 };
