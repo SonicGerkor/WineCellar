@@ -51,6 +51,32 @@ void UWCOSettingsMenuWidget::NativeConstruct()
 			Slider_FX->OnValueChanged.AddDynamic(this, &UWCOSettingsMenuWidget::OnFXSliderChanged);
 		}
 	}
+	
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (Btn_Back)
+		{
+			FInputModeUIOnly InputModeData;
+			InputModeData.SetWidgetToFocus(Btn_Back->TakeWidget());
+			PC->SetInputMode(InputModeData);
+		}
+	}
+}
+
+FReply UWCOSettingsMenuWidget::NativeOnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	// Check for Gamepad 'B' / Circle, or PC Escape key
+	if (InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right || InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		// Trigger the exact same logic as clicking the Back button
+		OnBackClicked();
+		
+		// Consume the input so it doesn't bleed through to the game world
+		return FReply::Handled();
+	}
+
+	// If it was any other key, let the engine handle it normally
+	return Super::NativeOnKeyDown(MyGeometry, InKeyEvent);
 }
 
 void UWCOSettingsMenuWidget::PopulateQualityDropdown(UComboBoxString* TargetComboBox)

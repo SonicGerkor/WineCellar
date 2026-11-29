@@ -14,6 +14,33 @@ void UWCOMainMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	// Default to New Game
+	const UWidget* StartingButton = Btn_NewGame;
+
+	if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
+	{
+		if (GI->GetContinueSlotIndex() != -1 && Btn_Continue)
+		{
+			StartingButton = Btn_Continue;
+		}
+	}
+	
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		// 2. Create the UI-Only configuration
+		FInputModeUIOnly InputModeData;
+        
+		// 3. Force the engine to keep focus on THIS specific widget
+		InputModeData.SetWidgetToFocus(TakeWidget());
+        
+		// 4. Prevent the mouse from being trapped inside the game window borders
+		InputModeData.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+
+		// 5. Apply the settings and ensure the cursor is visible
+		PC->SetInputMode(InputModeData);
+		PC->bShowMouseCursor = true;
+	}
+
 	if (Btn_NewGame) Btn_NewGame->OnClicked.AddDynamic(this, &UWCOMainMenuWidget::OnNewGameClicked);
 	if (Btn_Continue) Btn_Continue->OnClicked.AddDynamic(this, &UWCOMainMenuWidget::OnContinueClicked);
 	if (Btn_LoadGame) Btn_LoadGame->OnClicked.AddDynamic(this, &UWCOMainMenuWidget::OnLoadGameClicked);

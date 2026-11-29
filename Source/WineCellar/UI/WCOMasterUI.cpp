@@ -9,10 +9,8 @@ void UWCOMasterUI::PushWidgetToOverlay(UUserWidget* NewWidget)
 	if (ActiveViewOverlay && NewWidget)
 	{
 		ActiveViewOverlay->ClearChildren();
-		UOverlaySlot* NewSlot = ActiveViewOverlay->AddChildToOverlay(NewWidget);
-		
-		// Ensure the injected widget fills the screen perfectly
-		if (NewSlot)
+
+		if (UOverlaySlot* NewSlot = ActiveViewOverlay->AddChildToOverlay(NewWidget))
 		{
 			NewSlot->SetHorizontalAlignment(HAlign_Fill);
 			NewSlot->SetVerticalAlignment(VAlign_Fill);

@@ -19,6 +19,8 @@ protected:
 	
 	virtual void NativeConstruct() override;
 	
+	virtual FReply NativeOnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	
 	// --- Audio Controls ---
 	// You can swap these to UWCOSliderWidget pointers later when you build your custom class
 	UPROPERTY(meta = (BindWidget))
