@@ -72,7 +72,16 @@ void UWCOMainMenuWidget::OnNewGameClicked()
 	{
 		if (UWCOSaveMenuWidget* SaveMenu = CreateWidget<UWCOSaveMenuWidget>(GetWorld(), SaveMenuClass))
 		{
-			SaveMenu->AddToViewport(10);
+			// Add to viewport with a higher Z-Order so it draws on top of the main menu
+			SaveMenu->AddToViewport(10); 
+			
+			// Optional: Route gamepad focus to the Save Menu's Back button here
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				FInputModeUIOnly InputMode;
+				InputMode.SetWidgetToFocus(SaveMenu->TakeWidget());
+				PC->SetInputMode(InputMode);
+			}
 		}
 	}
 }
@@ -81,26 +90,27 @@ void UWCOMainMenuWidget::OnContinueClicked()
 {
 	if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 	{
-		const int32 SlotToContinue = GI->GetContinueSlotIndex();
-
-		if (SlotToContinue != -1)
-		{
-			// Load the data into memory
-			GI->LoadGame(SlotToContinue);
-
-			// Open the Cellar map
-			UGameplayStatics::OpenLevel(this, FName("Map_Cellar_01"));
-		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("No save files found to continue!"));
-		}
+		GI->ContinueLatestGame();
 	}
 }
 
 void UWCOMainMenuWidget::OnLoadGameClicked()
 {
-	// We will push USaveMenuWidget (the 3-slot menu) to the Master UI overlay here later
+	if (SaveMenuClass)
+	{
+		if (UWCOSaveMenuWidget* SaveMenu = CreateWidget<UWCOSaveMenuWidget>(GetWorld(), SaveMenuClass))
+		{
+			SaveMenu->AddToViewport(10); 
+			
+			// Optional Gamepad Routing
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				FInputModeUIOnly InputMode;
+				InputMode.SetWidgetToFocus(SaveMenu->TakeWidget());
+				PC->SetInputMode(InputMode);
+			}
+		}
+	}
 }
 
 void UWCOMainMenuWidget::OnSettingsClicked()

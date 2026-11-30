@@ -7,6 +7,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "DrawDebugHelpers.h"
 #include "WineCellar/Actors/WCOBottleBase.h"
+#include "WineCellar/Controller/WCOPlayerController.h"
 #include "WineCellar/Shelf/WCOSlotComponent.h"
 #include "WineCellar/Skills/WCOSkillComponent.h"
 
@@ -67,6 +68,9 @@ void AWCOCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		// Jump
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		
+		// Skill Menu
+		EnhancedInputComponent->BindAction(ToggleSkillMenuAction, ETriggerEvent::Started, this, &AWCOCharacter::OnToggleSkillMenuPressed);
 	}
 }
 
@@ -107,6 +111,16 @@ void AWCOCharacter::Interact()
 	if (CurrentInteractable)
 	{
 		CurrentInteractable->Interact(this);
+	}
+}
+
+void AWCOCharacter::OnToggleSkillMenuPressed()
+{
+	// Get the controller currently possessing this character
+	if (AWCOPlayerController* PC = Cast<AWCOPlayerController>(GetController()))
+	{
+		// Tell the Player Controller to handle the UI logic
+		PC->ToggleSkillMenu();
 	}
 }
 

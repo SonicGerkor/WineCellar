@@ -30,6 +30,10 @@ public:
 	// Loads a specific slot into memory (returns true if successful)
 	UFUNCTION(BlueprintCallable, Category = "Save System")
 	bool LoadGame(int32 SlotIndex);
+	
+	// Finds the most recent save file and loads it instantly
+	UFUNCTION(BlueprintCallable, Category = "Save System")
+	void ContinueLatestGame();
 
 	// Saves the active memory state back to the hard drive
 	UFUNCTION(BlueprintCallable, Category = "Save System")

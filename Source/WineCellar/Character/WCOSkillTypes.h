@@ -42,4 +42,7 @@ struct FSkillData : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 BaseXPCost = 100;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UTexture2D* SkillIcon;
 };

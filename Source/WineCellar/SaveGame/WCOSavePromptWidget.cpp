@@ -43,7 +43,7 @@ void UWCOSavePromptWidget::OnConfirmClicked()
 			GI->CreateNewGame(TargetSlotIndex, NewSaveName);
 
 			// Immediately transition to the actual gameplay map!
-			UGameplayStatics::OpenLevel(this, FName("Map_Cellar_01"));
+			UGameplayStatics::OpenLevel(this, FName("CellarMap"));
 		}
 	}
 }

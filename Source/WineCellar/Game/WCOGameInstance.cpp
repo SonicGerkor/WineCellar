@@ -47,6 +47,45 @@ bool UWCOGameInstance::LoadGame(int32 SlotIndex)
 	return false;
 }
 
+void UWCOGameInstance::ContinueLatestGame()
+{
+	int32 LatestSlot = -1;
+	FDateTime LatestTime = FDateTime::MinValue();
+
+	// 1. Loop through all 3 possible slots to find the newest one
+	for (int32 i = 1; i <= 3; ++i)
+	{
+		FString SlotName = FString::Printf(TEXT("CellarSlot_%d"), i);
+		
+		if (UGameplayStatics::DoesSaveGameExist(SlotName, 0))
+		{
+			if (const UWCOSaveGame* SaveObj = Cast<UWCOSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, 0)))
+			{
+				// If this save is newer than our current record, update the record
+				if (SaveObj->LastSaveTime > LatestTime)
+				{
+					LatestTime = SaveObj->LastSaveTime;
+					LatestSlot = i;
+				}
+			}
+		}
+	}
+
+	// 2. If we found a valid save file, execute the load and map transition
+	if (LatestSlot != -1)
+	{
+		// Reuse the function you already wrote!
+		LoadGame(LatestSlot);
+		
+		// Immediately jump into the game
+		UGameplayStatics::OpenLevel(this, FName("CellarMap"));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No save files found to continue."));
+	}
+}
+
 void UWCOGameInstance::SaveGame()
 {
 	if (CurrentSaveData && CurrentSlotIndex != -1)

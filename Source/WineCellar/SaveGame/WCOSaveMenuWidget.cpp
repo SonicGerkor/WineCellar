@@ -48,16 +48,14 @@ void UWCOSaveMenuWidget::OnAnySlotClicked(int32 ClickedSlotIndex)
 {
 	const FString TargetSlotString = FString::Printf(TEXT("CellarSlot_%d"), ClickedSlotIndex);
 
-	// SCENARIO A: The slot already has data. Just load it!
 	if (UGameplayStatics::DoesSaveGameExist(TargetSlotString, 0))
 	{
 		if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 		{
 			GI->LoadGame(ClickedSlotIndex);
-			UGameplayStatics::OpenLevel(this, FName("Map_Cellar_01"));
+			UGameplayStatics::OpenLevel(this, FName("CellarMap"));
 		}
 	}
-	// SCENARIO B: The slot is empty. Prompt for a new name!
 	else
 	{
 		if (SavePromptClass)
