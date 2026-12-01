@@ -9,6 +9,9 @@
 
 class UDataTable;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnXPChangedSignature, int32, NewTotalXP);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillLeveledUpSignature, FName, SkillName, int32, NewLevel);
+
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class WINECELLAR_API UWCOSkillComponent : public UActorComponent
 {
@@ -17,6 +20,15 @@ class WINECELLAR_API UWCOSkillComponent : public UActorComponent
 public:
 	
 	UWCOSkillComponent();
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Progression")
+	int32 CurrentXP;
+
+	UPROPERTY(BlueprintAssignable, Category = "Progression")
+	FOnXPChangedSignature OnXPChanged;
+	
+	UPROPERTY(BlueprintAssignable, Category = "Progression")
+	FOnSkillLeveledUpSignature OnSkillLeveledUp;
 
 	// The actual CSV Data Table asset assigned in the Blueprint Editor
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skills")
@@ -25,6 +37,17 @@ public:
 	// Tracks the current level of unlocked skills (Key: RowName, Value: Current Level)
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Skills")
 	TMap<FName, int32> UnlockedSkills;
+	
+	UFUNCTION(BlueprintCallable, Category = "Progression")
+	void AddXP(int32 AmountToAdd);
+
+	// Called by your WBP_SkillButton when clicked
+	UFUNCTION(BlueprintCallable, Category = "Progression")
+	bool TryPurchaseSkill(FName SkillRowName, int32 Cost);
+	
+	// Helper function for the UI and Game Modes to check a skill's power
+	UFUNCTION(BlueprintPure, Category = "Progression")
+	int32 GetSkillLevel(FName SkillRowName) const;
 
 	// Universal fetch function for the rest of your game to use
 	UFUNCTION(BlueprintCallable, Category = "Skills")

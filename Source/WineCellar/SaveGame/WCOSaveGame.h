@@ -61,4 +61,7 @@ public:
 
 	UPROPERTY(VisibleAnywhere, Category = "Audio Settings")
 	float MasterFXVolume;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Save Data|Game Mode")
+	FString SelectedGameMode;
 };

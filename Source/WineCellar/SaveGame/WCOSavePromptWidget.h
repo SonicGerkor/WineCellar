@@ -8,6 +8,7 @@
 
 class UEditableTextBox;
 class UWCOButtonWidget;
+class UComboBoxString;
 
 UCLASS()
 class WINECELLAR_API UWCOSavePromptWidget : public UUserWidget
@@ -27,6 +28,9 @@ protected:
 	// The text box where the player types their name
 	UPROPERTY(meta = (BindWidget))
 	UEditableTextBox* Input_SaveName;
+	
+	UPROPERTY(meta = (BindWidget))
+	UComboBoxString* Dropdown_GameMode;
 
 	UPROPERTY(meta = (BindWidget))
 	UWCOButtonWidget* Btn_Confirm;

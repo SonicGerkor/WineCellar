@@ -9,16 +9,19 @@ FString UWCOGameInstance::GetSlotName(int32 SlotIndex) const
 	return FString::Printf(TEXT("CellarSlot_%d"), SlotIndex);
 }
 
-void UWCOGameInstance::CreateNewGame(int32 SlotIndex, const FString& CustomSaveName)
+void UWCOGameInstance::CreateNewGame(int32 SlotIndex, const FString& SaveName, const FString& GameMode)
 {
 	// 1. Create a brand new, empty SaveGame object
 	if (UWCOSaveGame* NewSave = Cast<UWCOSaveGame>(UGameplayStatics::CreateSaveGameObject(UWCOSaveGame::StaticClass())))
 	{
 		// 2. Set the initial defaults
-		NewSave->SaveSlotName = CustomSaveName;
+		NewSave->SaveSlotName = SaveName;
 		NewSave->LastSaveTime = FDateTime::Now();
 		NewSave->SommelierRank = 1;
 		NewSave->TotalMoney = 0.0f;
+		
+		// Don't forget to save the dropdown choice!
+		NewSave->SelectedGameMode = GameMode;
 
 		// 3. Save it to the hard drive
 		UGameplayStatics::SaveGameToSlot(NewSave, GetSlotName(SlotIndex), 0);
@@ -26,6 +29,31 @@ void UWCOGameInstance::CreateNewGame(int32 SlotIndex, const FString& CustomSaveN
 		// 4. Set it as our active memory state
 		CurrentSaveData = NewSave;
 		CurrentSlotIndex = SlotIndex;
+		
+		LoadAndPlayGame(SlotIndex);
+	}
+}
+
+void UWCOGameInstance::LoadAndPlayGame(const int32 SlotIndex)
+{
+	// 1. Ensure the data is loaded into memory
+	LoadGame(SlotIndex); 
+
+	if (CurrentSaveData)
+	{
+		// 2. FALLBACK: If this is an old save file with an empty string, default to Bottle
+		FString ModeToLoad = CurrentSaveData->SelectedGameMode;
+		if (ModeToLoad.IsEmpty())
+		{
+			ModeToLoad = TEXT("Bottle");
+		}
+
+		// 3. Format the options string using the safe variable
+		FString Options = FString::Printf(TEXT("?game=/Game/Blueprints/Game/BP_GameMode_%s.BP_GameMode_%s_C"), 
+			*ModeToLoad, *ModeToLoad);
+
+		// 4. Load the map with the forced Game Mode
+		UGameplayStatics::OpenLevel(this, FName("CellarMap"), true, Options);
 	}
 }
 
@@ -75,10 +103,7 @@ void UWCOGameInstance::ContinueLatestGame()
 	if (LatestSlot != -1)
 	{
 		// Reuse the function you already wrote!
-		LoadGame(LatestSlot);
-		
-		// Immediately jump into the game
-		UGameplayStatics::OpenLevel(this, FName("CellarMap"));
+		LoadAndPlayGame(LatestSlot);
 	}
 	else
 	{

@@ -8,6 +8,8 @@
 #include "WCOSlotComponent.generated.h"
 
 class AWCOBottleBase;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class WINECELLAR_API UWCOSlotComponent : public UBoxComponent
@@ -18,28 +20,49 @@ public:
 	
 	UWCOSlotComponent();
 
-	// -- Validation Rules (Data-Oriented) --
+	// --- Grid Placement Rules ---
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot Targets")
-	EWineGrape AcceptedGrape = EWineGrape::None;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Placement")
+	int32 MaxCapacity = 20;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot Targets")
-	EBottleStyle AcceptedStyle = EBottleStyle::Bordeaux;
+	// Where the FIRST bottle is placed relative to the center of the slot
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Placement")
+	FVector StartOffset = FVector(0.f, -40.f, 0.f);
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot Targets")
-	EWineRegion AcceptedRegion = EWineRegion::None;
+	// The distance added between each subsequent bottle (e.g., spacing along the Y axis)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Placement")
+	FVector Spacing = FVector(0.f, 10.f, 0.f);
 
-	// -- State Tracking --
+	// The default rotation for bottles placed here (replacing the hardcoded 90-degree fix)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Placement")
+	FRotator DefaultBottleRotation = FRotator(90.f, 0.f, 0.f);
+
+	// --- State Tracking ---
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Slot State")
-	bool bIsOccupied = false;
+	TArray<AWCOBottleBase*> StoredBottles;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Slot State")
-	AWCOBottleBase* CurrentBottle = nullptr;
-
-	// -- Functions --
+	// --- Visual Feedback ---
 	
-	// Validates if a held bottle matches this slot's specific requirements
-	UFUNCTION(BlueprintCallable, Category = "Slot Logic")
-	bool IsValidPlacement(const FWineData& BottleData) const;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Visuals")
+	UStaticMeshComponent* HighlightMesh;
+
+	// --- Functions ---
+	
+	bool IsFull() const;
+	FTransform GetNextBottleTransform() const;
+	
+	void ShowFeedback(bool bSuccess);
+
+protected:
+	
+	virtual void BeginPlay() override;
+
+private:
+	
+	UPROPERTY()
+	UMaterialInstanceDynamic* HighlightMID;
+
+	FTimerHandle FeedbackTimerHandle;
+	void HideFeedback();
 };

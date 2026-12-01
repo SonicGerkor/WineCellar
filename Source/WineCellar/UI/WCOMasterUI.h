@@ -6,6 +6,8 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOMasterUI.generated.h"
 
+class UTextBlock;
+class UScrollBox;
 class UCanvasPanel;
 class UOverlay;
 
@@ -23,11 +25,52 @@ public:
 	// The container where we will inject the Main Menu, Inventory, or Save Menu
 	UPROPERTY(meta = (BindWidget))
 	UOverlay* ActiveViewOverlay;
+	
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_BottleProgress;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_ShelfProgress;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_TotalXP;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UScrollBox* Scroll_InventoryList;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_CarryCapacity;
+	
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_InteractKey;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_JumpKey;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_SkillMenuKey;
 
 	// Helper function to push small WBPs into the overlay
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void PushWidgetToOverlay(UUserWidget* NewWidget);
+	
+	// Swaps the keybind text between Keyboard and Gamepad
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateInputPrompts(bool bIsGamepad);
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void ClearOverlay();
+	
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateInventoryDisplay(int32 CurrentHeld, int32 MaxCapacity);
+	
+protected:
+	
+	virtual void NativeConstruct() override;
+
+private:
+	
+	// Listener for the WCOSkillComponent delegate
+	UFUNCTION()
+	void UpdateXPDisplay(int32 NewTotalXP);
 };

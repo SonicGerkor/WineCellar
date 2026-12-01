@@ -2,7 +2,48 @@
 
 #include "WCOPlayerController.h"
 #include "Blueprint/UserWidget.h"
+#include "WineCellar/UI/WCOHUD.h"
+#include "WineCellar/UI/WCOMasterUI.h"
 #include "WineCellar/UI/WCOSkillMenuWidget.h"
+
+void AWCOPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	const FInputModeGameOnly InputMode;
+	SetInputMode(InputMode);
+	bShowMouseCursor = false;
+}
+
+bool AWCOPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	// 1. In UE5, IsFloatAxis() was renamed to IsAxis1D()
+	// 2. In FInputKeyEventArgs, the stick drift/analog value is read from AmountDepressed
+	if (Params.Key.IsAxis1D() && FMath::Abs(Params.AmountDepressed) < 0.2f)
+	{
+		return Super::InputKey(Params);
+	}
+
+	// Safely check if the physical key belongs to a gamepad
+	const bool bIsGamepadKey = Params.Key.IsGamepadKey();
+	
+	// If the device changed since the last frame
+	if (bIsGamepadKey != bIsUsingGamepad)
+	{
+		bIsUsingGamepad = bIsGamepadKey;
+		
+		// Tell the Master UI to swap the prompt text!
+		if (const AWCOHUD* PC_HUD = GetHUD<AWCOHUD>())
+		{
+			if (PC_HUD->MasterUIInstance)
+			{
+				PC_HUD->MasterUIInstance->UpdateInputPrompts(bIsUsingGamepad);
+			}
+		}
+	}
+	
+	return Super::InputKey(Params);
+}
 
 void AWCOPlayerController::ToggleSkillMenu()
 {

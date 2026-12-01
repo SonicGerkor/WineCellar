@@ -52,8 +52,7 @@ void UWCOSaveMenuWidget::OnAnySlotClicked(int32 ClickedSlotIndex)
 	{
 		if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 		{
-			GI->LoadGame(ClickedSlotIndex);
-			UGameplayStatics::OpenLevel(this, FName("CellarMap"));
+			GI->LoadAndPlayGame(ClickedSlotIndex);
 		}
 	}
 	else

@@ -15,6 +15,14 @@ class WINECELLAR_API UWCOGameInstance : public UGameInstance
 
 public:
 	
+	// Update Create to accept the Game Mode string
+	UFUNCTION(BlueprintCallable, Category = "Save System")
+	void CreateNewGame(int32 SlotIndex, const FString& SaveName, const FString& GameMode);
+
+	// A new master function to handle the actual map loading string
+	UFUNCTION(BlueprintCallable, Category = "Save System")
+	void LoadAndPlayGame(const int32 SlotIndex);
+	
 	// The SaveGame object currently loaded into memory
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Save System")
 	UWCOSaveGame* CurrentSaveData;
@@ -22,10 +30,6 @@ public:
 	// The slot ID (1, 2, or 3) we are currently playing on
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Save System")
 	int32 CurrentSlotIndex = -1;
-
-	// Creates a blank save file on a specific slot with a custom name
-	UFUNCTION(BlueprintCallable, Category = "Save System")
-	void CreateNewGame(int32 SlotIndex, const FString& CustomSaveName);
 
 	// Loads a specific slot into memory (returns true if successful)
 	UFUNCTION(BlueprintCallable, Category = "Save System")

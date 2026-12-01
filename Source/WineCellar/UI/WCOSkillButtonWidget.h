@@ -27,7 +27,11 @@ public:
 
 	// Toggles the gold highlight outline when clicked
 	UFUNCTION(BlueprintCallable, Category = "Skills")
-	void SetSelectedState(bool bIsSelected);
+	void SetSelectedState(const bool bIsSelected);
+	
+	// Updates just the level text after an upgrade
+	UFUNCTION(BlueprintCallable, Category = "Skills")
+	void RefreshLevelDisplay(const int32 NewLevel, const int32 MaxLevel);
 
 	FOnSkillButtonClickedSignature OnSkillButtonClicked;
 	FName AssignedRowName;

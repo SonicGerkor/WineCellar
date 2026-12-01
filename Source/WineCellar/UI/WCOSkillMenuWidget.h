@@ -8,6 +8,7 @@
 
 class UWCOButtonWidget;
 class UWCOSkillButtonWidget;
+class UWCOSkillComponent;
 class UWrapBox;
 class UTextBlock;
 class UDataTable;
@@ -41,6 +42,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* Text_UpgradeCost;
+	
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* Text_TotalPlayerXP;
 
 	// --- Master Buttons ---
 	UPROPERTY(meta = (BindWidget))
@@ -55,6 +59,11 @@ private:
 	
 	void PopulateGrid();
 	
+	int32 CurrentlySelectedCost;
+
+	UPROPERTY()
+	UWCOSkillComponent* PlayerSkillComp;
+	
 	UFUNCTION() 
 	void OnSkillSelected(FName SelectedRowName);
 	
@@ -63,4 +72,10 @@ private:
 	
 	UFUNCTION() 
 	void OnBackClicked();
+	
+	UFUNCTION()
+	void HandleSkillLeveledUp(const FName SkillName, const int32 NewLevel);
+	
+	UFUNCTION()
+	void OnXPUpdated(int32 NewTotalXP);
 };

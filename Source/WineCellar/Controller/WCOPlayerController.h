@@ -19,6 +19,10 @@ public:
 	void ToggleSkillMenu();
 
 protected:
+	
+	virtual void BeginPlay() override;
+	
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
 	// The class we assign in the Blueprint editor (WBP_SkillMenu)
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
@@ -29,4 +33,6 @@ private:
 	// A pointer to the active menu so we can destroy it when 'T' is pressed again
 	UPROPERTY()
 	UWCOSkillMenuWidget* ActiveSkillMenu;
+	
+	bool bIsUsingGamepad = false;
 };

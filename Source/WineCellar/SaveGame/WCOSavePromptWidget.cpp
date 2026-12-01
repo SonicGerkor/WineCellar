@@ -1,6 +1,8 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "WCOSavePromptWidget.h"
+
+#include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
 #include "Kismet/GameplayStatics.h"
 #include "WineCellar/Game/WCOGameInstance.h"
@@ -23,6 +25,14 @@ void UWCOSavePromptWidget::SetupPrompt(int32 InSlotIndex)
 		Input_SaveName->SetText(FText::GetEmpty());
 		Input_SaveName->SetKeyboardFocus();
 	}
+	if (Dropdown_GameMode)
+	{
+		Dropdown_GameMode->ClearOptions();
+		Dropdown_GameMode->AddOption(TEXT("Per Bottle Type"));
+		Dropdown_GameMode->AddOption(TEXT("Per Grape Variety"));
+		Dropdown_GameMode->AddOption(TEXT("Per Region"));
+		Dropdown_GameMode->SetSelectedIndex(0);
+	}
 }
 
 void UWCOSavePromptWidget::OnConfirmClicked()
@@ -30,20 +40,34 @@ void UWCOSavePromptWidget::OnConfirmClicked()
 	if (TargetSlotIndex != -1 && Input_SaveName)
 	{
 		FString NewSaveName = Input_SaveName->GetText().ToString();
-		
-		// Fallback: If they click Confirm without typing anything, give it a default name
-		if (NewSaveName.IsEmpty())
+		if (NewSaveName.IsEmpty()) 
 		{
 			NewSaveName = FString::Printf(TEXT("Cellar Slot %d"), TargetSlotIndex);
 		}
 
+		// 1. Set a default internal suffix to prevent map load errors
+		FString InternalModeSuffix = TEXT("Bottle"); 
+		
+		// 2. Read what the player actually selected in the UI
+		if (Dropdown_GameMode)
+		{
+			const FString SelectedUIString = Dropdown_GameMode->GetSelectedOption();
+
+			// 3. Translate the UI string to the exact Game Mode class suffix
+			if (SelectedUIString == TEXT("Per Grape Variety"))
+			{
+				InternalModeSuffix = TEXT("Grape");
+			}
+			else if (SelectedUIString == TEXT("Per Region"))
+			{
+				InternalModeSuffix = TEXT("Region");
+			}
+		}
+
+		// 4. Pass the translation to the Game Instance
 		if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 		{
-			// Create the file on the hard drive
-			GI->CreateNewGame(TargetSlotIndex, NewSaveName);
-
-			// Immediately transition to the actual gameplay map!
-			UGameplayStatics::OpenLevel(this, FName("CellarMap"));
+			GI->CreateNewGame(TargetSlotIndex, NewSaveName, InternalModeSuffix); 
 		}
 	}
 }

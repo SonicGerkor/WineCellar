@@ -35,12 +35,21 @@ void UWCOSkillButtonWidget::InitializeSkillButton(FName InRowName, const FSkillD
 	}
 }
 
-void UWCOSkillButtonWidget::SetSelectedState(bool bIsSelected)
+void UWCOSkillButtonWidget::SetSelectedState(const bool bIsSelected)
 {
 	if (Img_SelectionHighlight)
 	{
 		// Shows/Hides a border or highlight image behind the button
 		Img_SelectionHighlight->SetVisibility(bIsSelected ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden);
+	}
+}
+
+void UWCOSkillButtonWidget::RefreshLevelDisplay(const int32 NewLevel, const int32 MaxLevel)
+{
+	if (Text_Level)
+	{
+		const FString LevelString = FString::Printf(TEXT("Lvl %d / %d"), NewLevel, MaxLevel);
+		Text_Level->SetText(FText::FromString(LevelString));
 	}
 }
 

@@ -2,45 +2,62 @@
 
 #include "WCOSlotComponent.h"
 
-#include "Kismet/GameplayStatics.h"
-#include "WineCellar/Game/WCOGameModeBase.h"
-
 UWCOSlotComponent::UWCOSlotComponent()
 {
-	// Set a default box extent roughly the size of a bottle for easy editor placement
-	InitBoxExtent(FVector(10.0f, 10.0f, 20.0f));
-	
-	// Setup collision so the player's line trace can hit it when empty
+	InitBoxExtent(FVector(10.0f, 50.0f, 10.0f)); // Made it wider to represent a whole plank
 	UBoxComponent::SetCollisionProfileName(TEXT("BlockAllDynamic"));
-	
-	// Optional: Set a distinct color for the wireframe box in the editor
 	ShapeColor = FColor::Orange;
+
+	// Create the visual plane for the glow
+	HighlightMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HighlightMesh"));
+	HighlightMesh->SetupAttachment(this);
+	HighlightMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // Visual only
+	HighlightMesh->SetVisibility(false); // Hidden by default
 }
 
-bool UWCOSlotComponent::IsValidPlacement(const FWineData& BottleData) const
+void UWCOSlotComponent::BeginPlay()
 {
-	const AWCOGameModeBase* CurrentGM = Cast<AWCOGameModeBase>(UGameplayStatics::GetGameMode(this));
-	
-	if (!CurrentGM)
+	Super::BeginPlay();
+
+	// Create a dynamic material so we can change its color to Red or Green at runtime
+	if (HighlightMesh->GetMaterial(0))
 	{
-		UE_LOG(LogTemp, Error, TEXT("No WCOGameModeBase found! Placement allowed by default."));
-		return true;
+		HighlightMID = HighlightMesh->CreateAndSetMaterialInstanceDynamic(0);
 	}
+}
 
-	// Route validation based on the active global rule
-	switch (CurrentGM->GetActiveSortingMode())
+bool UWCOSlotComponent::IsFull() const
+{
+	return StoredBottles.Num() >= MaxCapacity;
+}
+
+FTransform UWCOSlotComponent::GetNextBottleTransform() const
+{
+	// Math: Start Position + (Spacing * Number of bottles already placed)
+	const FVector NextLocation = StartOffset + (Spacing * StoredBottles.Num());
+	
+	return FTransform(DefaultBottleRotation, NextLocation);
+}
+
+void UWCOSlotComponent::ShowFeedback(bool bSuccess)
+{
+	if (HighlightMID && HighlightMesh)
 	{
-	case EWCOSortingMode::PerGrape:
-		return BottleData.GrapeType == AcceptedGrape;
+		// Set color (Green for success, Red for failure)
+		const FLinearColor FeedbackColor = bSuccess ? FLinearColor::Green : FLinearColor::Red;
+		HighlightMID->SetVectorParameterValue(TEXT("Color"), FeedbackColor);
 
-	case EWCOSortingMode::PerBottle:
-		return BottleData.BottleStyle == AcceptedStyle;
+		HighlightMesh->SetVisibility(true);
 
-	case EWCOSortingMode::PerRegion:
-		return BottleData.Region == AcceptedRegion;
+		// Hide it again after 1 second
+		GetWorld()->GetTimerManager().SetTimer(FeedbackTimerHandle, this, &UWCOSlotComponent::HideFeedback, 1.0f, false);
+	}
+}
 
-	case EWCOSortingMode::None:
-	default:
-		return true;
+void UWCOSlotComponent::HideFeedback()
+{
+	if (HighlightMesh)
+	{
+		HighlightMesh->SetVisibility(false);
 	}
 }
