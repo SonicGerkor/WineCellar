@@ -6,10 +6,14 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOMasterUI.generated.h"
 
+class UWCOPauseMenuWidget;
 class UTextBlock;
 class UScrollBox;
 class UCanvasPanel;
 class UOverlay;
+class UWCOInventoryItemWidget;
+class AWCOBottleBase;
+class UWCOSettingsMenuWidget;
 
 UCLASS()
 class WINECELLAR_API UWCOMasterUI : public UUserWidget
@@ -49,6 +53,15 @@ public:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* Txt_SkillMenuKey;
+	
+	UPROPERTY(meta = (BindWidgetOptional))
+	UCanvasPanel* GameplayContainer;
+	
+	// --- Settings Menu ---
+	UPROPERTY(meta = (BindWidgetOptional))
+	UWCOSettingsMenuWidget* SettingsMenuWidget;
+
+	void OpenSettingsMenu();
 
 	// Helper function to push small WBPs into the overlay
 	UFUNCTION(BlueprintCallable, Category = "UI")
@@ -62,7 +75,24 @@ public:
 	void ClearOverlay();
 	
 	UFUNCTION(BlueprintCallable, Category = "HUD")
-	void UpdateInventoryDisplay(int32 CurrentHeld, int32 MaxCapacity);
+	void UpdateInventoryDisplay(int32 CurrentHeld, int32 MaxCapacity, const TArray<AWCOBottleBase*>& HeldItems);
+	
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UWCOInventoryItemWidget> InventoryItemClass;
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void ToggleGameplayElements(bool bShow);
+	
+	UPROPERTY(meta = (BindWidgetOptional))
+	UWCOPauseMenuWidget* PauseMenuWidget;
+
+	// Flips the game state between Paused/Playing
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void TogglePauseMenu();
+	
+	// Sweeps the level and updates XP, Bottles, and Shelves
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void RefreshProgressText();
 	
 protected:
 	

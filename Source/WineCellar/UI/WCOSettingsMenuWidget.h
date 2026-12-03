@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOSettingsMenuWidget.generated.h"
 
+class UWCOMasterUI;
 class UComboBoxString;
 class USlider;
 class UWCOButtonWidget;
@@ -15,6 +16,11 @@ class WINECELLAR_API UWCOSettingsMenuWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
+public:
+	
+	UPROPERTY()
+	UWCOMasterUI* ParentMasterUI;
+	
 protected:
 	
 	virtual void NativeConstruct() override;

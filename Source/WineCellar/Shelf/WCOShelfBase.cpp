@@ -8,8 +8,12 @@
 #include "Components/TextRenderComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "WineCellar/Character/WCOCharacter.h"
+#include "WineCellar/Game/WCOGameInstance.h"
 #include "WineCellar/Game/WCOGameModeBase.h"
 #include "WineCellar/Skills/WCOSkillComponent.h"
+#include "WineCellar/UI/WCOHUD.h"
+#include "WineCellar/UI/WCOMasterUI.h"
+#include "DrawDebugHelpers.h"
 
 AWCOShelfBase::AWCOShelfBase()
 {
@@ -30,7 +34,7 @@ void AWCOShelfBase::BeginPlay()
 	GetComponents<UWCOSlotComponent>(ShelfSlots);
 
 	// Fetch the active mode from the Game Mode
-	if (AWCOGameModeBase* CurrentGM = Cast<AWCOGameModeBase>(UGameplayStatics::GetGameMode(this)))
+	if (const AWCOGameModeBase* CurrentGM = Cast<AWCOGameModeBase>(UGameplayStatics::GetGameMode(this)))
 	{
 		ActiveMode = CurrentGM->GetActiveSortingMode();
 
@@ -56,39 +60,49 @@ void AWCOShelfBase::UpdateVisualSticker()
 
 bool AWCOShelfBase::BottleMatchesQuota(const FWineData& BottleData, const FWCOCategoryQuota& Quota)
 {
+	return true;
 	// Check only the variable that matters for the active game mode!
-	switch (ActiveMode)
-	{
-		case EWCOSortingMode::PerGrape:
-			return BottleData.GrapeType == Quota.GrapeTarget;
-			
-		case EWCOSortingMode::PerRegion:
-			return BottleData.Region == Quota.RegionTarget;
-			
-		case EWCOSortingMode::PerBottle:
-			return BottleData.BottleStyle == Quota.StyleTarget;
-			
-		case EWCOSortingMode::None:
-		default:
-			return true;
-	}
+	// switch (ActiveMode)
+	// {
+	// 	case EWCOSortingMode::PerGrape:
+	// 		return BottleData.GrapeType == Quota.GrapeTarget;
+	// 		
+	// 	case EWCOSortingMode::PerRegion:
+	// 		return BottleData.Region == Quota.RegionTarget;
+	// 		
+	// 	case EWCOSortingMode::PerBottle:
+	// 		return BottleData.BottleStyle == Quota.StyleTarget;
+	// 		
+	// 	case EWCOSortingMode::None:
+	// 	default:
+	// 		return true;
+	// }
 }
 
 void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 {
-	if (Interactor && Interactor->GetHeldBottle() != nullptr)
+	// 1. Safety check
+	if (!Interactor) return;
+
+	// 2. Fetch the top bottle from the character's new array system
+	AWCOBottleBase* BottleToPlace = Interactor->GetNextBottleToPlace();
+
+	// 3. Only proceed if they are actually holding something
+	if (BottleToPlace != nullptr)
 	{
 		UWCOSlotComponent* TargetSlot = nullptr;
 		float ClosestDistSq = MAX_flt;
 		const FVector SearchOrigin = Interactor->GetFirstPersonCameraComponent()->GetComponentLocation();
+		const float MaxInteractDistSq = 40000.f;
 
-		// Find the plank the player is looking at
 		for (UWCOSlotComponent* Slot : ShelfSlots)
 		{
-			if (Slot) 
+			if (Slot)
 			{
 				const float DistSq = FVector::DistSquared(SearchOrigin, Slot->GetComponentLocation());
-				if (DistSq < ClosestDistSq && DistSq < 2500.f)
+			
+				// Now: 8676 < MAX_flt (TRUE) && 8676 < 40000.f (TRUE)
+				if (DistSq < ClosestDistSq && DistSq < MaxInteractDistSq) 
 				{
 					ClosestDistSq = DistSq;
 					TargetSlot = Slot;
@@ -98,9 +112,7 @@ void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 
 		if (TargetSlot)
 		{
-			AWCOBottleBase* BottleToPlace = Interactor->GetHeldBottle();
-
-			// 1. Evaluate rules BEFORE placing
+			// 4. Evaluate rules BEFORE placing using the fetched bottle
 			const bool bHasPhysicalRoom = !TargetSlot->IsFull();
 			const bool bMatchesQuota = CanAcceptBottle(BottleToPlace->GetBottleData());
 
@@ -112,13 +124,16 @@ void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 				// Snap into the grid position
 				const FTransform GridTransform = TargetSlot->GetNextBottleTransform();
 				
-				BottleToPlace->BottleMesh->AttachToComponent(TargetSlot, FAttachmentTransformRules::KeepRelativeTransform);
+				BottleToPlace->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+				BottleToPlace->AttachToComponent(TargetSlot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 				BottleToPlace->SetActorRelativeTransform(GridTransform);
-				BottleToPlace->BottleMesh->SetCollisionProfileName(TEXT("BlockAll"));
+				BottleToPlace->BottleMesh->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
 
 				// Update states
 				TargetSlot->StoredBottles.Add(BottleToPlace);
-				Interactor->SetHeldBottle(nullptr);
+				
+				// Tell the character to pop this specific bottle from their array
+				Interactor->RemovePlacedBottle(BottleToPlace);
 
 				// XP Logic
 				if (UWCOSkillComponent* SkillComp = Interactor->FindComponentByClass<UWCOSkillComponent>())
@@ -131,8 +146,20 @@ void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 			else
 			{
 				// FAILURE (Shelf is physically full, or quota rejected it)
-				TargetSlot->ShowFeedback(false);
-				// Optional: Play an error sound here
+				TargetSlot->ShowFeedback(false); // Glow Red
+				
+				// Optional: Play a "thud" or error sound cue here
+			}
+		}
+	}
+	
+	if (const APlayerController* PC = Cast<APlayerController>(Interactor->GetController()))
+	{
+		if (const AWCOHUD* HUD = Cast<AWCOHUD>(PC->GetHUD()))
+		{
+			if (HUD->MasterUIInstance)
+			{
+				HUD->MasterUIInstance->RefreshProgressText();
 			}
 		}
 	}
@@ -224,6 +251,11 @@ void AWCOShelfBase::EvaluateShelfCompletion(AWCOCharacter* Interactor)
 		}
 
 		// Optional: Play a "Success" sound effect or particle burst here!
+	}
+	
+	if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
+	{
+		GI->AutosaveGame();
 	}
 }
 

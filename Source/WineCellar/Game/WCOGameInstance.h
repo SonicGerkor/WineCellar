@@ -46,6 +46,9 @@ public:
 	// Checks slots 1, 2, and 3 to find the one with the newest LastSaveTime
 	UFUNCTION(BlueprintCallable, Category = "Save System")
 	int32 GetContinueSlotIndex();
+	
+	UFUNCTION(BlueprintCallable, Category = "Save System")
+	void AutosaveGame();
 
 private:
 	

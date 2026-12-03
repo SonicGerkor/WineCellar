@@ -3,6 +3,7 @@
 #include "WCOGameModeBase.h"
 #include "WCOGameInstance.h"
 #include "Kismet/GameplayStatics.h"
+#include "WineCellar/Actors/WCOBottleBase.h"
 #include "WineCellar/SaveGame/WCOSaveGame.h"
 
 AWCOGameModeBase::AWCOGameModeBase()
@@ -17,6 +18,13 @@ void AWCOGameModeBase::BeginPlay()
 
 	// The moment ANY of the child maps finish loading, it automatically spawns the saved bottles
 	LoadCellarState();
+	
+	GetWorld()->GetTimerManager().SetTimer(AutosaveTimerHandle, this, &AWCOGameModeBase::TriggerAutosave, 600.0f, true);
+}
+
+void AWCOGameModeBase::TriggerAutosave()
+{
+	SaveCellarState();
 }
 
 void AWCOGameModeBase::SaveCellarState()
@@ -24,28 +32,36 @@ void AWCOGameModeBase::SaveCellarState()
 	UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance());
 	if (!GI || !GI->CurrentSaveData) return;
 
-	// 1. Clear the old array so we don't duplicate bottles
 	GI->CurrentSaveData->SavedBottles.Empty();
 
-	// 2. Find every single bottle currently in the level
 	TArray<AActor*> FoundBottles;
 	if (BottleClass)
 	{
 		UGameplayStatics::GetAllActorsOfClass(GetWorld(), BottleClass, FoundBottles);
 
-		for (const AActor* Actor : FoundBottles)
+		for (AActor* Actor : FoundBottles)
 		{
-			// 3. Extract the math
-			FSavedBottleData NewBottleData;
-			NewBottleData.WorldTransform = Actor->GetActorTransform();
-			
-			// We will add the data-table extraction here when the Bottle is built
-			
-			GI->CurrentSaveData->SavedBottles.Add(NewBottleData);
+			if (const AWCOBottleBase* Bottle = Cast<AWCOBottleBase>(Actor))
+			{
+				FSavedBottleData NewBottleData;
+				
+				// 1. Save its exact physical location in the cellar
+				NewBottleData.WorldTransform = Bottle->GetActorTransform();
+				
+				// 2. Save its identity
+				NewBottleData.WineRowName = Bottle->WineRowName;
+
+				// 3. Save its parent shelf (if it is attached to one)
+				if (const AActor* ParentActor = Bottle->GetAttachParentActor())
+				{
+					NewBottleData.ParentShelfName = ParentActor->GetFName();
+				}
+				
+				GI->CurrentSaveData->SavedBottles.Add(NewBottleData);
+			}
 		}
 	}
 
-	// 4. Write it to disk
 	GI->SaveGame();
 	UE_LOG(LogTemp, Warning, TEXT("Saved %d bottles to disk!"), FoundBottles.Num());
 }
@@ -57,13 +73,28 @@ void AWCOGameModeBase::LoadCellarState()
 
 	for (const FSavedBottleData& SavedBottle : GI->CurrentSaveData->SavedBottles)
 	{
-		// 1. Spawn the blank bottle at the exact location it was saved
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-		AActor* SpawnedActor = GetWorld()->SpawnActor<AActor>(BottleClass, SavedBottle.WorldTransform, SpawnParams);
+		// 1. Spawn the physical actor
+		if (AWCOBottleBase* SpawnedBottle = GetWorld()->SpawnActor<AWCOBottleBase>(BottleClass, SavedBottle.WorldTransform, SpawnParams))
+		{
+			// 2. Restore its identity
+			SpawnedBottle->WineRowName = SavedBottle.WineRowName;
 
-		// We will inject the data-table info here when the Bottle is built
+			// 3. Rebuild its stats and label from the Data Table
+			if (WineDatabaseTable && !SavedBottle.WineRowName.IsNone())
+			{
+				static const FString ContextString(TEXT("CellarLoad"));
+				if (const FWineData* FoundData = WineDatabaseTable->FindRow<FWineData>(SavedBottle.WineRowName, ContextString))
+				{
+					SpawnedBottle->InitializeWine(*FoundData);
+				}
+			}
+
+			// 4. Force the physics to turn off so it sits statically on the shelf
+			SpawnedBottle->OnPlaced();
+		}
 	}
 	
 	UE_LOG(LogTemp, Warning, TEXT("Loaded %d bottles into the cellar!"), GI->CurrentSaveData->SavedBottles.Num());

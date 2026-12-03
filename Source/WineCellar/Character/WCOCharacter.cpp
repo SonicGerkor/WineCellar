@@ -31,7 +31,7 @@ AWCOCharacter::AWCOCharacter()
 	
 	SkillComponent = CreateDefaultSubobject<UWCOSkillComponent>(TEXT("SkillComponent"));
 
-	HeldBottle = nullptr;
+	HeldBottles.Empty();
 }
 
 void AWCOCharacter::BeginPlay()
@@ -187,5 +187,87 @@ void AWCOCharacter::PerformInteractionTrace()
 			CurrentInteractable->Unhighlight();
 			CurrentInteractable = nullptr;
 		}
+	}
+}
+
+int32 AWCOCharacter::GetMaxCarryCapacity() const
+{
+	if (SkillComponent)
+	{
+		const int32 WGLevel = SkillComponent->GetSkillLevel(TEXT("WhiteGloves"));
+		
+		// Example scaling: Level 0 = 1 bottle, Level 1 = 3, Level 2 = 5, Level 3 = 8
+		if (WGLevel == 1) return 3;
+		if (WGLevel == 2) return 5;
+		if (WGLevel >= 3) return 8; 
+	}
+	
+	return 1; // Default if they haven't bought the skill yet
+}
+
+bool AWCOCharacter::CanCarryMore() const
+{
+	return HeldBottles.Num() < GetMaxCarryCapacity();
+}
+
+AWCOBottleBase* AWCOCharacter::GetNextBottleToPlace() const
+{
+	if (HeldBottles.Num() > 0)
+	{
+		// LIFO (Last-In, First-Out): Return the most recently picked up bottle
+		return HeldBottles.Last();
+	}
+	return nullptr;
+}
+
+void AWCOCharacter::PickUpBottle(AWCOBottleBase* Bottle)
+{
+	if (Bottle && CanCarryMore())
+	{
+		// 1. Hide the PREVIOUS bottle in our hand before picking up the new one
+		if (AWCOBottleBase* PreviousTopBottle = GetNextBottleToPlace())
+		{
+			PreviousTopBottle->SetActorHiddenInGame(true);
+		}
+
+		// 2. Add the new bottle to the top of the stack
+		HeldBottles.Add(Bottle);
+
+		// 3. Keep the NEW bottle visible, but disable its collision so it doesn't block the camera
+		Bottle->SetActorHiddenInGame(false);
+		Bottle->BottleMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		
+		// 4. Attach it to your character (Adjust this if you previously used a specific hand socket!)
+		if (UCameraComponent* PlayerCamera = GetFirstPersonCameraComponent())
+		{
+			Bottle->AttachToComponent(PlayerCamera, FAttachmentTransformRules::KeepRelativeTransform);
+			
+			// Optional: Force it to a nice position in front of the camera
+			// Bottle->SetActorRelativeLocation(FVector(40.f, 20.f, -20.f));
+			// Bottle->SetActorRelativeRotation(FRotator(0.f, 0.f, 0.f));
+		}
+
+		// 5. Update UI
+		OnInventoryChanged.Broadcast(HeldBottles.Num(), GetMaxCarryCapacity(), HeldBottles);
+	}
+}
+
+void AWCOCharacter::RemovePlacedBottle(AWCOBottleBase* Bottle)
+{
+	if (HeldBottles.Contains(Bottle))
+	{
+		// 1. Remove the placed bottle from the array
+		HeldBottles.Remove(Bottle);
+
+		// The shelf already handles detaching and making this placed bottle visible!
+
+		// 2. If we are still holding other bottles, make the NEXT one visible in our hands!
+		if (AWCOBottleBase* NextTopBottle = GetNextBottleToPlace())
+		{
+			NextTopBottle->SetActorHiddenInGame(false);
+		}
+
+		// 3. Update UI
+		OnInventoryChanged.Broadcast(HeldBottles.Num(), GetMaxCarryCapacity(), HeldBottles);
 	}
 }

@@ -31,6 +31,9 @@ public:
 	// Reads the Game Instance memory and spawns the bottles when the map opens
 	UFUNCTION(BlueprintCallable, Category = "Save System")
 	void LoadCellarState();
+	
+	UFUNCTION(BlueprintCallable, Category = "Sorting Rules")
+	EWCOSortingMode GetActiveSortingMode() const { return ActiveSortingMode; }
 
 protected:
 	
@@ -42,9 +45,15 @@ protected:
 	// The base class for your bottles so the spawner knows what to spawn
 	UPROPERTY(EditDefaultsOnly, Category = "Save System")
 	TSubclassOf<AActor> BottleClass;
-
-public:
 	
-	UFUNCTION(BlueprintCallable, Category = "Sorting Rules")
-	EWCOSortingMode GetActiveSortingMode() const { return ActiveSortingMode; }
+	// The master database used to reconstruct saved bottles
+	UPROPERTY(EditDefaultsOnly, Category = "Save System")
+	UDataTable* WineDatabaseTable;
+	
+private:
+	
+	FTimerHandle AutosaveTimerHandle;
+	
+	UFUNCTION()
+	void TriggerAutosave();
 };

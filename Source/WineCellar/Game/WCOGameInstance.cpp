@@ -2,6 +2,7 @@
 
 #include "WCOGameInstance.h"
 #include "Kismet/GameplayStatics.h"
+#include "WineCellar/Character/WCOCharacter.h"
 #include "WineCellar/SaveGame/WCOSaveGame.h"
 
 FString UWCOGameInstance::GetSlotName(int32 SlotIndex) const
@@ -49,7 +50,7 @@ void UWCOGameInstance::LoadAndPlayGame(const int32 SlotIndex)
 		}
 
 		// 3. Format the options string using the safe variable
-		FString Options = FString::Printf(TEXT("?game=/Game/Blueprints/Game/BP_GameMode_%s.BP_GameMode_%s_C"), 
+		const FString Options = FString::Printf(TEXT("?game=/Game/Blueprints/Game/BP_GameMode_%s.BP_GameMode_%s_C"), 
 			*ModeToLoad, *ModeToLoad);
 
 		// 4. Load the map with the forced Game Mode
@@ -148,4 +149,29 @@ int32 UWCOGameInstance::GetContinueSlotIndex()
 	}
 
 	return NewestSlot; 
+}
+
+void UWCOGameInstance::AutosaveGame()
+{
+	if (CurrentSlotIndex == -1 || !CurrentSaveData) return;
+
+	// 1. Gather Profile Data
+	if (AWCOCharacter* PlayerChar = Cast<AWCOCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		// CurrentSaveData->SommelierRank = PlayerChar->GetRank();
+		// CurrentSaveData->TotalMoney = PlayerChar->GetMoney();
+	}
+
+	// 2. Gather Cellar State (Loop over all shelves and record bottles)
+	CurrentSaveData->SavedBottles.Empty();
+	// TODO: Add your logic here to populate CurrentSaveData->SavedBottles[cite: 6]
+
+	// 3. Update the timestamp for the "Continue" button[cite: 6]
+	CurrentSaveData->LastSaveTime = FDateTime::Now();
+
+	// 4. Write to disk using the exact same naming convention as your Save Menu[cite: 7]
+	const FString SlotString = FString::Printf(TEXT("CellarSlot_%d"), CurrentSlotIndex);
+	UGameplayStatics::SaveGameToSlot(CurrentSaveData, SlotString, 0);
+
+	UE_LOG(LogTemp, Warning, TEXT("Autosaved to %s"), *SlotString);
 }

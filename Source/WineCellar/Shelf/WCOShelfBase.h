@@ -53,6 +53,9 @@ public:
 	// The Slot calls this when the player clicks to place a bottle
 	UFUNCTION(BlueprintCallable, Category = "Sorting Rules")
 	bool CanAcceptBottle(const FWineData& BottleData);
+	
+	UFUNCTION(BlueprintPure, Category = "Shelf State")
+	FORCEINLINE bool IsShelfComplete() const { return bHasAwardedCompletionXP; }
 
 protected:
 	

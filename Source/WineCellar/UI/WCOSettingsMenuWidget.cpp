@@ -2,6 +2,8 @@
 
 #include "WCOSettingsMenuWidget.h"
 #include "WCOButtonWidget.h"
+#include "WCOMasterUI.h"
+#include "WCOPauseMenuWidget.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Slider.h"
 #include "GameFramework/GameUserSettings.h"
@@ -49,16 +51,6 @@ void UWCOSettingsMenuWidget::NativeConstruct()
 		{
 			Slider_FX->SetValue(AudioSub->GetFXVolume());
 			Slider_FX->OnValueChanged.AddDynamic(this, &UWCOSettingsMenuWidget::OnFXSliderChanged);
-		}
-	}
-	
-	if (APlayerController* PC = GetOwningPlayer())
-	{
-		if (Btn_Back)
-		{
-			FInputModeUIOnly InputModeData;
-			InputModeData.SetWidgetToFocus(Btn_Back->TakeWidget());
-			PC->SetInputMode(InputModeData);
 		}
 	}
 }
@@ -160,5 +152,27 @@ void UWCOSettingsMenuWidget::OnFXSliderChanged(const float Value)
 
 void UWCOSettingsMenuWidget::OnBackClicked()
 {
-	RemoveFromParent();
+	if (ParentMasterUI)
+	{
+		// We are in-game! Hide this widget and show the Pause Menu again.
+		SetVisibility(ESlateVisibility::Collapsed);
+		
+		if (ParentMasterUI->PauseMenuWidget)
+		{
+			ParentMasterUI->PauseMenuWidget->SetVisibility(ESlateVisibility::Visible);
+			
+			// Give focus back to the pause menu for gamepad users
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				FInputModeGameAndUI InputMode;
+				InputMode.SetWidgetToFocus(ParentMasterUI->PauseMenuWidget->TakeWidget());
+				PC->SetInputMode(InputMode);
+			}
+		}
+	}
+	else
+	{
+		// We are in the Main Menu! Just destroy it.
+		RemoveFromParent();
+	}
 }

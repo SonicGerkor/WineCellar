@@ -23,6 +23,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "UI")
 	UWCOMasterUI* MasterUIInstance;
 	
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	bool bIsGameplayHUD = true;
+	
 protected:
 	
 	virtual void BeginPlay() override;

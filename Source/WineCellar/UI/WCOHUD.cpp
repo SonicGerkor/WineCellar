@@ -12,6 +12,7 @@ void AWCOHUD::BeginPlay()
 		MasterUIInstance = CreateWidget<UWCOMasterUI>(GetWorld(), MasterUIClass);
 		if (MasterUIInstance)
 		{
+			MasterUIInstance->ToggleGameplayElements(bIsGameplayHUD);
 			MasterUIInstance->AddToViewport();
 		}
 	}

@@ -67,6 +67,9 @@ public:
 	// Getter for the shelf logic to validate placement
 	FORCEINLINE FWineData GetBottleData() const { return BottleData; }
 	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Wine Details")
+	FName WineRowName;
+	
 protected:
 	
 	virtual void BeginPlay() override;

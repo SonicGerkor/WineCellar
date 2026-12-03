@@ -16,6 +16,8 @@ class AActor;
 class IWCOInteractable;
 class UWCOSkillComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnInventoryChangedSignature, int32, CurrentHeld, int32, MaxCapacity, const TArray<AWCOBottleBase*>&, HeldItems);
+
 UCLASS(config=Game)
 class WINECELLAR_API AWCOCharacter : public ACharacter
 {
@@ -29,8 +31,28 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void Tick(float DeltaSeconds) override;
 	
-	FORCEINLINE AWCOBottleBase* GetHeldBottle() const { return HeldBottle; }
-	FORCEINLINE void SetHeldBottle(AWCOBottleBase* InHeldBottle) { HeldBottle = InHeldBottle; }
+	// Fires whenever we pick up or place a bottle
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FOnInventoryChangedSignature OnInventoryChanged;
+
+	// Checks the White Gloves skill to determine how many we can hold
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetMaxCarryCapacity() const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	bool CanCarryMore() const;
+
+	// Grabs the bottle at the top of the stack (the last one picked up)
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	AWCOBottleBase* GetNextBottleToPlace() const;
+
+	// Called when clicking a bottle in the world
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void PickUpBottle(AWCOBottleBase* Bottle);
+
+	// Called by the Shelf when placement is successful
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void RemovePlacedBottle(AWCOBottleBase* Bottle);
 	
 	FORCEINLINE UCameraComponent* GetFirstPersonCameraComponent() const { return FirstPersonCameraComponent; }
 	
@@ -78,10 +100,10 @@ private:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (AllowPrivateAccess = "true"))
 	UInputAction* ToggleSkillMenuAction;
-
-	// Pointer to the currently held bottle (nullptr if empty-handed)
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction|State", meta = (AllowPrivateAccess = "true"))
-	AWCOBottleBase* HeldBottle;
+	
+	// Replaces the old single 'HeldBottle' pointer
+	UPROPERTY()
+	TArray<AWCOBottleBase*> HeldBottles;
     
 	// Configurable trace distance for grabbing/placing
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Interaction", meta = (AllowPrivateAccess = "true"))

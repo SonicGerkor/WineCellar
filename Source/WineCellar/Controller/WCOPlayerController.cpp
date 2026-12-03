@@ -17,8 +17,21 @@ void AWCOPlayerController::BeginPlay()
 
 bool AWCOPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
-	// 1. In UE5, IsFloatAxis() was renamed to IsAxis1D()
-	// 2. In FInputKeyEventArgs, the stick drift/analog value is read from AmountDepressed
+	if (Params.Event == IE_Pressed)
+	{
+		if (Params.Key == EKeys::Escape || Params.Key == EKeys::Gamepad_Special_Right)
+		{
+			if (const AWCOHUD* PC_HUD = GetHUD<AWCOHUD>())
+			{
+				if (PC_HUD->MasterUIInstance)
+				{
+					PC_HUD->MasterUIInstance->TogglePauseMenu();
+					return true;
+				}
+			}
+		}
+	}
+	
 	if (Params.Key.IsAxis1D() && FMath::Abs(Params.AmountDepressed) < 0.2f)
 	{
 		return Super::InputKey(Params);

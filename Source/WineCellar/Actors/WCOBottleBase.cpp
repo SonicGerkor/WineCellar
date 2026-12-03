@@ -85,7 +85,7 @@ void AWCOBottleBase::OnPlaced()
 void AWCOBottleBase::Interact(AWCOCharacter* Interactor)
 {
 	// Only allow grabbing if the player's hands are empty
-	if (Interactor && Interactor->GetHeldBottle() == nullptr)
+	if (Interactor && Interactor->GetNextBottleToPlace() == nullptr)
 	{
 		// 1. Turn off physics so it doesn't violently ragdoll in the player's hand
 		if (BottleMesh)
@@ -102,7 +102,7 @@ void AWCOBottleBase::Interact(AWCOCharacter* Interactor)
 		SetActorRelativeRotation(FRotator(0.f, 0.f, 0.f));
 
 		// 4. Tell the player they are now officially holding this bottle
-		Interactor->SetHeldBottle(this);
+		Interactor->PickUpBottle(this);
 	}
 }
 
