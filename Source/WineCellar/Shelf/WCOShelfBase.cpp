@@ -62,22 +62,21 @@ void AWCOShelfBase::BeginPlay()
 
 bool AWCOShelfBase::BottleMatchesQuota(const FWineData& BottleData, const FWCOCategoryQuota& Quota) const
 {
-	return true;
-	// switch (ActiveMode)
-	// {
-	// case EWCOSortingMode::PerGrape:
-	// 	return BottleData.GrapeType == Quota.GrapeTarget;
-	// 		
-	// case EWCOSortingMode::PerRegion:
-	// 	return BottleData.Region == Quota.RegionTarget;
-	// 		
-	// case EWCOSortingMode::PerBottle:
-	// 	return BottleData.BottleStyle == Quota.StyleTarget;
-	// 		
-	// case EWCOSortingMode::None:
-	// default:
-	// 	return true;
-	// }
+	switch (ActiveMode)
+	{
+	case EWCOSortingMode::PerGrape:
+		return BottleData.GrapeType == Quota.GrapeTarget;
+			
+	case EWCOSortingMode::PerRegion:
+		return BottleData.Region == Quota.RegionTarget;
+			
+	case EWCOSortingMode::PerBottle:
+		return BottleData.BottleStyle == Quota.StyleTarget;
+			
+	case EWCOSortingMode::None:
+	default:
+		return true;
+	}
 }
 
 void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
@@ -103,6 +102,8 @@ void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 		// Reserve the slot immediately so rapid clicks claim subsequent slots
 		GridSlots[TargetSlotIndex].bIsOccupied = true;
 		GridSlots[TargetSlotIndex].StoredWineRow = BottleToPlace->WineRowName;
+		
+		UpdateVisualStickers();
 
 		// Launch the bottle toward its local grid coordinates
 		BottleToPlace->FlyToSlot(RootComponent, GridSlots[TargetSlotIndex].LocalLocation, BottleRestingRotation, 0.25f);

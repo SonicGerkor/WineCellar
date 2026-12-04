@@ -4,12 +4,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "WineCellar/Actors/WCOWineDBEnums.h"
 #include "WCOFloorSpawner.generated.h"
 
+struct FWCOCategoryQuota;
 class AWCOBottleBase;
 class UBoxComponent;
 class UDataTable;
+enum class EWCOSortingMode : uint8;
 
 UCLASS()
 class WINECELLAR_API AWCOFloorSpawner : public AActor
@@ -19,37 +20,13 @@ class WINECELLAR_API AWCOFloorSpawner : public AActor
 public:	
 	AWCOFloorSpawner();
 
-protected:
-	virtual void BeginPlay() override;
-
-public:
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Spawner")
 	UBoxComponent* SpawnVolume;
 
-	// The Master CSV Database
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Config")
-	UDataTable* WineDatabase;
-
-	// The Blueprint class to spawn (BP_Bottle_Base)
+	// The Blueprint class to spawn
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Config")
 	TSubclassOf<AWCOBottleBase> BottleClass;
 
-	// How many bottles to drop on the floor
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Config", meta = (ClampMin = "1"))
-	int32 TotalBottlesToSpawn = 10;
-
-	// --- DESIGNER FILTERS ---
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Filters")
-	bool bFilterByGrape = false;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Filters", meta = (EditCondition = "bFilterByGrape"))
-	EWineGrape TargetGrape = EWineGrape::None;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Filters")
-	bool bFilterByRegion = false;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner Filters", meta = (EditCondition = "bFilterByRegion"))
-	EWineRegion TargetRegion = EWineRegion::None;
+	// Called by the Game Mode once the shelves are configured
+	void GenerateFromManifest(const TArray<FWCOCategoryQuota>& Manifest, UDataTable* DB, EWCOSortingMode Mode);
 };

@@ -4,7 +4,22 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "WineCellar/Shelf/WCOTypes.h"
 #include "WCOSaveGame.generated.h"
+
+USTRUCT(BlueprintType)
+struct FSavedShelfData
+{
+	GENERATED_BODY()
+
+	// The unique level ID of the shelf (e.g., "BP_ShelfBase_2")
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	FName ShelfName;
+
+	// The active targets generated for this specific shelf
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TArray<FWCOCategoryQuota> SavedQuotas;
+};
 
 USTRUCT(BlueprintType)
 struct FSavedBottleData
@@ -55,6 +70,9 @@ public:
 	// The array that will hold the math for all 2,000 bottles
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Save Data|Cellar")
 	TArray<FSavedBottleData> SavedBottles;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Save Data|Cellar")
+	TArray<FSavedShelfData> SavedShelves;
 	
 	UPROPERTY(VisibleAnywhere, Category = "Audio Settings")
 	float MasterMusicVolume;

@@ -32,6 +32,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save System")
 	void LoadCellarState();
 	
+	// Generates the level dynamically if no save file exists
+	UFUNCTION(BlueprintCallable, Category = "Level Generation")
+	void GenerateNewLevel();
+	
 	UFUNCTION(BlueprintCallable, Category = "Sorting Rules")
 	EWCOSortingMode GetActiveSortingMode() const { return ActiveSortingMode; }
 	

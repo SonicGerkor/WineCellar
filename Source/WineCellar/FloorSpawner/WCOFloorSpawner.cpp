@@ -5,86 +5,62 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "Engine/DataTable.h"
 #include "WineCellar/Actors/WCOBottleBase.h"
+#include "WineCellar/Game/WCOGameModeBase.h"
+#include "WineCellar/Shelf/WCOTypes.h"
 
 AWCOFloorSpawner::AWCOFloorSpawner()
 {
 	PrimaryActorTick.bCanEverTick = false;
-
 	SpawnVolume = CreateDefaultSubobject<UBoxComponent>(TEXT("SpawnVolume"));
 	RootComponent = SpawnVolume;
-	
-	// Default size: 2 meters by 2 meters, 50cm tall
 	SpawnVolume->SetBoxExtent(FVector(100.f, 100.f, 25.f));
-	
-	// Ensure the invisible box doesn't block player movement or raycasts
 	SpawnVolume->SetCollisionProfileName(TEXT("NoCollision"));
 }
 
-void AWCOFloorSpawner::BeginPlay()
+void AWCOFloorSpawner::GenerateFromManifest(const TArray<FWCOCategoryQuota>& Manifest, UDataTable* DB, EWCOSortingMode Mode)
 {
-	Super::BeginPlay();
+	if (!DB || !BottleClass) return;
 
-	if (!WineDatabase || !BottleClass)
+	TArray<FName> AllRowNames = DB->GetRowNames();
+	static const FString ContextString(TEXT("SpawnManifest"));
+
+	for (const FWCOCategoryQuota& Quota : Manifest)
 	{
-		UE_LOG(LogTemp, Error, TEXT("Spawner %s is missing Database or BottleClass!"), *GetName());
-		return;
-	}
-
-	// 1. Fetch every single row from the CSV
-	TArray<FWineData*> AllWines;
-	WineDatabase->GetAllRows<FWineData>(TEXT("FloorSpawnerContext"), AllWines);
-
-	// 2. Apply Filters
-	TArray<FWineData*> ValidWines;
-	for (FWineData* WineData : AllWines)
-	{
-		bool bIsValid = true;
-
-		if (bFilterByGrape && WineData->GrapeType != TargetGrape)
+		// 1. Find all wines in the database that match this specific quota requirement
+		TArray<FName> MatchingWines;
+		for (const FName& RowName : AllRowNames)
 		{
-			bIsValid = false;
-		}
-		if (bFilterByRegion && WineData->Region != TargetRegion)
-		{
-			bIsValid = false;
+			if (const FWineData* WineData = DB->FindRow<FWineData>(RowName, ContextString, false))
+			{
+				bool bMatches = false;
+				if (Mode == EWCOSortingMode::PerGrape && WineData->GrapeType == Quota.GrapeTarget) bMatches = true;
+				else if (Mode == EWCOSortingMode::PerRegion && WineData->Region == Quota.RegionTarget) bMatches = true;
+				else if (Mode == EWCOSortingMode::PerBottle && WineData->BottleStyle == Quota.StyleTarget) bMatches = true;
+
+				if (bMatches) MatchingWines.Add(RowName);
+			}
 		}
 
-		if (bIsValid)
+		if (MatchingWines.IsEmpty()) continue;
+
+		// 2. Spawn the exact amount of bottles requested by this quota
+		for (int32 i = 0; i < Quota.TargetAmount; ++i)
 		{
-			ValidWines.Add(WineData);
-		}
-	}
+			const FName SelectedRowName = MatchingWines[FMath::RandRange(0, MatchingWines.Num() - 1)];
+			const FWineData* SelectedData = DB->FindRow<FWineData>(SelectedRowName, ContextString);
 
-	if (ValidWines.IsEmpty())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Spawner %s found NO wines matching the filters!"), *GetName());
-		return;
-	}
+			FVector RandomLoc = UKismetMathLibrary::RandomPointInBoundingBox(SpawnVolume->GetComponentLocation(), SpawnVolume->GetScaledBoxExtent());
+			FRotator RandomRot = FRotator(FMath::RandRange(0.f, 360.f), FMath::RandRange(0.f, 360.f), FMath::RandRange(0.f, 360.f));
 
-	// 3. Scatter and Spawn
-	for (int32 i = 0; i < TotalBottlesToSpawn; i++)
-	{
-		// Pick a random wine from our filtered pool
-		const int32 RandomIndex = FMath::RandRange(0, ValidWines.Num() - 1);
-		const FWineData* SelectedWine = ValidWines[RandomIndex];
-
-		// Calculate a random location inside the Box Component
-		FVector RandomLocation = UKismetMathLibrary::RandomPointInBoundingBox(
-			SpawnVolume->GetComponentLocation(), 
-			SpawnVolume->GetScaledBoxExtent()
-		);
-
-		// Slight random rotation so they look naturally dropped
-		FRotator RandomRotation = FRotator(FMath::RandRange(0.f, 360.f), FMath::RandRange(0.f, 360.f), FMath::RandRange(0.f, 360.f));
-
-		// Spawn it
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		
-		if (AWCOBottleBase* NewBottle = GetWorld()->SpawnActor<AWCOBottleBase>(BottleClass, RandomLocation, RandomRotation, SpawnParams))
-		{
-			// Inject the data to build the label and materials!
-			NewBottle->InitializeWine(*SelectedWine);
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			
+			if (AWCOBottleBase* NewBottle = GetWorld()->SpawnActor<AWCOBottleBase>(BottleClass, RandomLoc, RandomRot, SpawnParams))
+			{
+				// Crucial: Store the Row Name so the Save System can remember this bottle later!
+				NewBottle->WineRowName = SelectedRowName;
+				NewBottle->InitializeWine(*SelectedData);
+			}
 		}
 	}
 }
