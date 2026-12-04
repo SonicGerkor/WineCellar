@@ -64,8 +64,21 @@ protected:
 	void Look(const FInputActionValue& Value);
 	void Interact();
 	void OnToggleSkillMenuPressed();
+	void StartCrouch();
 	
 	IWCOInteractable* CurrentInteractable = nullptr;
+	
+	// The camera's original resting height when standing
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	float StandingCameraZ = 64.0f;
+
+	// The camera's target height when crouching
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	float CrouchingCameraZ = 28.0f;
+
+	// How fast the camera interpolates between standing and crouching
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	float CrouchInterpSpeed = 10.0f;
 
 private:
 	
@@ -99,6 +112,9 @@ private:
 	UInputAction* JumpAction;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (AllowPrivateAccess = "true"))
+	UInputAction* CrouchAction;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (AllowPrivateAccess = "true"))
 	UInputAction* ToggleSkillMenuAction;
 	
 	// Replaces the old single 'HeldBottle' pointer
@@ -108,4 +124,7 @@ private:
 	// Configurable trace distance for grabbing/placing
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Interaction", meta = (AllowPrivateAccess = "true"))
 	float InteractionDistance = 250.0f;
+	
+	// Tracks where the camera wants to be on any given frame
+	float TargetCameraZ;
 };

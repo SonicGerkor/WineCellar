@@ -70,6 +70,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Wine Details")
 	FName WineRowName;
 	
+	virtual void Tick(float DeltaTime) override;
+
+	UFUNCTION(BlueprintCallable, Category = "Movement")
+	void FlyToSlot(USceneComponent* TargetParent, const FVector& TargetLocalLoc, const FRotator& TargetLocalRot, float Duration = 0.25f);
+	
 protected:
 	
 	virtual void BeginPlay() override;
@@ -80,4 +85,12 @@ private:
 	
 	UPROPERTY()
 	UMaterialInstanceDynamic* BottleMID;
+	
+	bool bIsFlyingToSlot = false;
+	float FlyElapsed = 0.0f;
+	float FlyDuration = 0.25f;
+	FVector StartRelLocation = FVector::ZeroVector;
+	FVector TargetRelLocation = FVector::ZeroVector;
+	FRotator StartRelRotation = FRotator::ZeroRotator;
+	FRotator TargetRelRotation = FRotator::ZeroRotator;
 };

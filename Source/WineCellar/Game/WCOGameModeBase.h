@@ -34,6 +34,9 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category = "Sorting Rules")
 	EWCOSortingMode GetActiveSortingMode() const { return ActiveSortingMode; }
+	
+	UFUNCTION(BlueprintPure, Category = "Save System")
+	FORCEINLINE UDataTable* GetWineDatabase() const { return WineDatabaseTable; }
 
 protected:
 	

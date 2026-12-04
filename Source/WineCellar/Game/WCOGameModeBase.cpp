@@ -16,9 +16,22 @@ void AWCOGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// The moment ANY of the child maps finish loading, it automatically spawns the saved bottles
+	if (const UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
+	{
+		if (GI->CurrentSaveData)
+		{
+			const FString ModeStr = GI->CurrentSaveData->SelectedGameMode;
+			
+			if (ModeStr == TEXT("Grape")) ActiveSortingMode = EWCOSortingMode::PerGrape;
+			else if (ModeStr == TEXT("Region")) ActiveSortingMode = EWCOSortingMode::PerRegion;
+			else ActiveSortingMode = EWCOSortingMode::PerBottle;
+		}
+	}
+
+	// 2. Load the physical bottles
 	LoadCellarState();
 	
+	// 3. Start the autosave timer
 	GetWorld()->GetTimerManager().SetTimer(AutosaveTimerHandle, this, &AWCOGameModeBase::TriggerAutosave, 600.0f, true);
 }
 

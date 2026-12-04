@@ -37,24 +37,19 @@ void UWCOGameInstance::CreateNewGame(int32 SlotIndex, const FString& SaveName, c
 
 void UWCOGameInstance::LoadAndPlayGame(const int32 SlotIndex)
 {
-	// 1. Ensure the data is loaded into memory
 	LoadGame(SlotIndex); 
 
 	if (CurrentSaveData)
 	{
-		// 2. FALLBACK: If this is an old save file with an empty string, default to Bottle
-		FString ModeToLoad = CurrentSaveData->SelectedGameMode;
-		if (ModeToLoad.IsEmpty())
+		// Force game-only input before the map transition
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 		{
-			ModeToLoad = TEXT("Bottle");
+			PC->SetShowMouseCursor(false);
+			PC->SetInputMode(FInputModeGameOnly());
 		}
 
-		// 3. Format the options string using the safe variable
-		const FString Options = FString::Printf(TEXT("?game=/Game/Blueprints/Game/BP_GameMode_%s.BP_GameMode_%s_C"), 
-			*ModeToLoad, *ModeToLoad);
-
-		// 4. Load the map with the forced Game Mode
-		UGameplayStatics::OpenLevel(this, FName("CellarMap"), true, Options);
+		// Simply open the level. The map will use your unified BP_GameModeBase.
+		UGameplayStatics::OpenLevel(this, FName("CellarMap"));
 	}
 }
 

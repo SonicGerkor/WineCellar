@@ -11,7 +11,8 @@
 
 AWCOBottleBase::AWCOBottleBase()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	BottleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BottleMesh"));
 	RootComponent = BottleMesh;
@@ -30,6 +31,38 @@ AWCOBottleBase::AWCOBottleBase()
 void AWCOBottleBase::BeginPlay()
 {
 	Super::BeginPlay();
+}
+
+void AWCOBottleBase::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!bIsFlyingToSlot) return;
+
+	FlyElapsed += DeltaTime;
+	const float RawAlpha = FMath::Clamp(FlyElapsed / FlyDuration, 0.0f, 1.0f);
+	const float SmoothAlpha = FMath::InterpEaseOut(0.0f, 1.0f, RawAlpha, 2.5f);
+
+	const FVector NewLoc = FMath::Lerp(StartRelLocation, TargetRelLocation, SmoothAlpha);
+	const FRotator NewRot = FQuat::Slerp(StartRelRotation.Quaternion(), TargetRelRotation.Quaternion(), SmoothAlpha).Rotator();
+
+	SetActorRelativeLocation(NewLoc);
+	SetActorRelativeRotation(NewRot);
+
+	if (RawAlpha >= 1.0f)
+	{
+		bIsFlyingToSlot = false;
+		SetActorRelativeLocation(TargetRelLocation);
+		SetActorRelativeRotation(TargetRelRotation);
+
+		if (BottleMesh)
+		{
+			BottleMesh->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+		}
+
+		// Shut off Tick once locked into the slot
+		SetActorTickEnabled(false);
+	}
 }
 
 void AWCOBottleBase::InitializeWine(const FWineData& InData)
@@ -68,6 +101,32 @@ void AWCOBottleBase::OnPickedUp(USceneComponent* AttachToComponent)
 	BottleMesh->AttachToComponent(AttachToComponent, AttachmentRules);
 
 	SetActorTickEnabled(false);
+}
+
+void AWCOBottleBase::FlyToSlot(USceneComponent* TargetParent, const FVector& TargetLocalLoc, const FRotator& TargetLocalRot, float Duration)
+{
+	if (!TargetParent) return;
+
+	// Attach using KeepWorldTransform so the flight starts smoothly from the player's hand position
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	AttachToComponent(TargetParent, FAttachmentTransformRules::KeepWorldTransform);
+
+	if (BottleMesh)
+	{
+		BottleMesh->SetSimulatePhysics(false);
+		BottleMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	StartRelLocation = GetRootComponent()->GetRelativeLocation();
+	StartRelRotation = GetRootComponent()->GetRelativeRotation();
+	TargetRelLocation = TargetLocalLoc;
+	TargetRelRotation = TargetLocalRot;
+
+	FlyDuration = FMath::Max(Duration, 0.01f);
+	FlyElapsed = 0.0f;
+	bIsFlyingToSlot = true;
+
+	SetActorTickEnabled(true);
 }
 
 void AWCOBottleBase::OnPlaced()

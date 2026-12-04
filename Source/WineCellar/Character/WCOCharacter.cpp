@@ -6,14 +6,16 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "DrawDebugHelpers.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "WineCellar/Actors/WCOBottleBase.h"
 #include "WineCellar/Controller/WCOPlayerController.h"
-#include "WineCellar/Shelf/WCOSlotComponent.h"
 #include "WineCellar/Skills/WCOSkillComponent.h"
 
 AWCOCharacter::AWCOCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	TargetCameraZ = StandingCameraZ;
+	bIsCrouched = false;
 
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
@@ -30,6 +32,12 @@ AWCOCharacter::AWCOCharacter()
 	HeldItemLocation->SetRelativeLocation(FVector(50.0f, 20.0f, -15.0f));
 	
 	SkillComponent = CreateDefaultSubobject<UWCOSkillComponent>(TEXT("SkillComponent"));
+	
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->GetNavAgentPropertiesRef().bCanCrouch = true;
+		MoveComp->SetCrouchedHalfHeight(30.0f); // Default is 40.0f; tweak to taste for first-person eye height
+	}
 
 	HeldBottles.Empty();
 }
@@ -50,6 +58,26 @@ void AWCOCharacter::BeginPlay()
 	}
 }
 
+void AWCOCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	
+	PerformInteractionTrace();
+	
+	TargetCameraZ = bIsCrouched ? CrouchingCameraZ : StandingCameraZ;
+	if (GetFirstPersonCameraComponent())
+	{
+		// Get the current local location of the camera
+		FVector CameraLoc = GetFirstPersonCameraComponent()->GetRelativeLocation();
+		
+		// Smoothly slide the Z value toward the target
+		CameraLoc.Z = FMath::FInterpTo(CameraLoc.Z, TargetCameraZ, DeltaSeconds, CrouchInterpSpeed);
+		
+		// Apply the new smooth location
+		GetFirstPersonCameraComponent()->SetRelativeLocation(CameraLoc);
+	}
+}
+
 void AWCOCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -57,28 +85,42 @@ void AWCOCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 		// Moving
-		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AWCOCharacter::Move);
+		if (MoveAction)
+		{
+			EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AWCOCharacter::Move);	
+		}
 		
 		// Looking
-		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWCOCharacter::Look);
+		if (LookAction)
+		{
+			EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWCOCharacter::Look);			
+		}
 		
 		// Interacting (Grab/Place)
-		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AWCOCharacter::Interact);
+		if (InteractAction)
+		{
+			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AWCOCharacter::Interact);	
+		}
 		
 		// Jump
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		if (JumpAction)
+		{
+			EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+			EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		}
+		
+		// Crouch
+		if (CrouchAction)
+		{
+			EnhancedInputComponent->BindAction(CrouchAction, ETriggerEvent::Started, this, &AWCOCharacter::StartCrouch);
+		}
 		
 		// Skill Menu
-		EnhancedInputComponent->BindAction(ToggleSkillMenuAction, ETriggerEvent::Started, this, &AWCOCharacter::OnToggleSkillMenuPressed);
+		if (ToggleSkillMenuAction)
+		{
+			EnhancedInputComponent->BindAction(ToggleSkillMenuAction, ETriggerEvent::Started, this, &AWCOCharacter::OnToggleSkillMenuPressed);	
+		}
 	}
-}
-
-void AWCOCharacter::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-	
-	PerformInteractionTrace();
 }
 
 void AWCOCharacter::Move(const FInputActionValue& Value)
@@ -122,6 +164,11 @@ void AWCOCharacter::OnToggleSkillMenuPressed()
 		// Tell the Player Controller to handle the UI logic
 		PC->ToggleSkillMenu();
 	}
+}
+
+void AWCOCharacter::StartCrouch()
+{
+	bIsCrouched ? UnCrouch() : Crouch();
 }
 
 void AWCOCharacter::PerformInteractionTrace()

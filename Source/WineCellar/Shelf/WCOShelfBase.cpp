@@ -1,7 +1,6 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "WCOShelfBase.h"
-#include "WCOSlotComponent.h"
 #include "WCOTypes.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -14,6 +13,9 @@
 #include "WineCellar/UI/WCOHUD.h"
 #include "WineCellar/UI/WCOMasterUI.h"
 #include "DrawDebugHelpers.h"
+#include "Components/WidgetComponent.h"
+#include "WineCellar/Actors/WCOBottleBase.h"
+#include "WineCellar/UI/WCOShelfStickerWidget.h"
 
 AWCOShelfBase::AWCOShelfBase()
 {
@@ -22,16 +24,26 @@ AWCOShelfBase::AWCOShelfBase()
 	ShelfMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShelfMesh"));
 	RootComponent = ShelfMesh;
 	
-	CategoryLabel = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CategoryLabel"));
-	CategoryLabel->SetupAttachment(RootComponent);
-	CategoryLabel->SetHorizontalAlignment(EHTA_Center);
-	CategoryLabel->SetTextRenderColor(FColor::Black);
+	auto ConfigureStickerComponent = [this](UWidgetComponent* StickerComp)
+	{
+		StickerComp->SetupAttachment(RootComponent);
+		StickerComp->SetDrawSize(FVector2D(256.0f, 96.0f));
+		StickerComp->SetRelativeScale3D(FVector(0.05f)); // ~12.8cm x 4.8cm tag in world space
+		StickerComp->SetManuallyRedraw(true);            // Zero per-frame render cost
+		StickerComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		StickerComp->SetTwoSided(false);
+	};
+
+	TopQuotaSticker = CreateDefaultSubobject<UWidgetComponent>(TEXT("TopQuotaSticker"));
+	ConfigureStickerComponent(TopQuotaSticker);
+
+	MiddleQuotaSticker = CreateDefaultSubobject<UWidgetComponent>(TEXT("MiddleQuotaSticker"));
+	ConfigureStickerComponent(MiddleQuotaSticker);
 }
 
 void AWCOShelfBase::BeginPlay()
 {
 	Super::BeginPlay();
-	GetComponents<UWCOSlotComponent>(ShelfSlots);
 
 	// Fetch the active mode from the Game Mode
 	if (const AWCOGameModeBase* CurrentGM = Cast<AWCOGameModeBase>(UGameplayStatics::GetGameMode(this)))
@@ -45,110 +57,67 @@ void AWCOShelfBase::BeginPlay()
 		}
 	}
 	
-	UpdateVisualSticker();
+	UpdateVisualStickers();
 }
 
-void AWCOShelfBase::UpdateVisualSticker()
-{
-	if (CategoryLabel)
-	{
-		// Since a shelf can have multiple Quotas (e.g. 10 Malbec + 10 Cabernet),
-		// we set a generic text for now. You can customize this to read ActiveQuotas[0] later!
-		CategoryLabel->SetText(FText::FromString(TEXT("Wine Storage")));
-	}
-}
-
-bool AWCOShelfBase::BottleMatchesQuota(const FWineData& BottleData, const FWCOCategoryQuota& Quota)
+bool AWCOShelfBase::BottleMatchesQuota(const FWineData& BottleData, const FWCOCategoryQuota& Quota) const
 {
 	return true;
-	// Check only the variable that matters for the active game mode!
 	// switch (ActiveMode)
 	// {
-	// 	case EWCOSortingMode::PerGrape:
-	// 		return BottleData.GrapeType == Quota.GrapeTarget;
+	// case EWCOSortingMode::PerGrape:
+	// 	return BottleData.GrapeType == Quota.GrapeTarget;
 	// 		
-	// 	case EWCOSortingMode::PerRegion:
-	// 		return BottleData.Region == Quota.RegionTarget;
+	// case EWCOSortingMode::PerRegion:
+	// 	return BottleData.Region == Quota.RegionTarget;
 	// 		
-	// 	case EWCOSortingMode::PerBottle:
-	// 		return BottleData.BottleStyle == Quota.StyleTarget;
+	// case EWCOSortingMode::PerBottle:
+	// 	return BottleData.BottleStyle == Quota.StyleTarget;
 	// 		
-	// 	case EWCOSortingMode::None:
-	// 	default:
-	// 		return true;
+	// case EWCOSortingMode::None:
+	// default:
+	// 	return true;
 	// }
 }
 
 void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 {
-	// 1. Safety check
 	if (!Interactor) return;
 
-	// 2. Fetch the top bottle from the character's new array system
 	AWCOBottleBase* BottleToPlace = Interactor->GetNextBottleToPlace();
+	if (!BottleToPlace || !CanAcceptBottle(BottleToPlace->GetBottleData())) return;
 
-	// 3. Only proceed if they are actually holding something
-	if (BottleToPlace != nullptr)
+	// Find the first open slot in order (top-left to bottom-right)
+	int32 TargetSlotIndex = -1;
+	for (int32 i = 0; i < GridSlots.Num(); ++i)
 	{
-		UWCOSlotComponent* TargetSlot = nullptr;
-		float ClosestDistSq = MAX_flt;
-		const FVector SearchOrigin = Interactor->GetFirstPersonCameraComponent()->GetComponentLocation();
-		const float MaxInteractDistSq = 40000.f;
-
-		for (UWCOSlotComponent* Slot : ShelfSlots)
+		if (!GridSlots[i].bIsOccupied)
 		{
-			if (Slot)
-			{
-				const float DistSq = FVector::DistSquared(SearchOrigin, Slot->GetComponentLocation());
-			
-				// Now: 8676 < MAX_flt (TRUE) && 8676 < 40000.f (TRUE)
-				if (DistSq < ClosestDistSq && DistSq < MaxInteractDistSq) 
-				{
-					ClosestDistSq = DistSq;
-					TargetSlot = Slot;
-				}
-			}
+			TargetSlotIndex = i;
+			break;
 		}
+	}
 
-		if (TargetSlot)
+	if (TargetSlotIndex != -1)
+	{
+		// Reserve the slot immediately so rapid clicks claim subsequent slots
+		GridSlots[TargetSlotIndex].bIsOccupied = true;
+		GridSlots[TargetSlotIndex].StoredWineRow = BottleToPlace->WineRowName;
+
+		// Launch the bottle toward its local grid coordinates
+		BottleToPlace->FlyToSlot(RootComponent, GridSlots[TargetSlotIndex].LocalLocation, BottleRestingRotation, 0.25f);
+
+		Interactor->RemovePlacedBottle(BottleToPlace);
+		EvaluateShelfCompletion(Interactor);
+
+		if (const APlayerController* PC = Cast<APlayerController>(Interactor->GetController()))
 		{
-			// 4. Evaluate rules BEFORE placing using the fetched bottle
-			const bool bHasPhysicalRoom = !TargetSlot->IsFull();
-			const bool bMatchesQuota = CanAcceptBottle(BottleToPlace->GetBottleData());
-
-			if (bHasPhysicalRoom && bMatchesQuota)
+			if (const AWCOHUD* HUD = Cast<AWCOHUD>(PC->GetHUD()))
 			{
-				// SUCCESS! 
-				TargetSlot->ShowFeedback(true); // Glow Green
-
-				// Snap into the grid position
-				const FTransform GridTransform = TargetSlot->GetNextBottleTransform();
-				
-				BottleToPlace->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-				BottleToPlace->AttachToComponent(TargetSlot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-				BottleToPlace->SetActorRelativeTransform(GridTransform);
-				BottleToPlace->BottleMesh->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
-
-				// Update states
-				TargetSlot->StoredBottles.Add(BottleToPlace);
-				
-				// Tell the character to pop this specific bottle from their array
-				Interactor->RemovePlacedBottle(BottleToPlace);
-
-				// XP Logic
-				if (UWCOSkillComponent* SkillComp = Interactor->FindComponentByClass<UWCOSkillComponent>())
+				if (HUD->MasterUIInstance)
 				{
-					SkillComp->AddXP(20); 
+					HUD->MasterUIInstance->RefreshProgressText();
 				}
-
-				EvaluateShelfCompletion(Interactor);
-			}
-			else
-			{
-				// FAILURE (Shelf is physically full, or quota rejected it)
-				TargetSlot->ShowFeedback(false); // Glow Red
-				
-				// Optional: Play a "thud" or error sound cue here
 			}
 		}
 	}
@@ -165,21 +134,125 @@ void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 	}
 }
 
+void AWCOShelfBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	
+	GridSlots.Empty();
+
+	// Center horizontally on X, and apply GridStartOffset for depth (Y) and height (Z)
+	const float StartX = -(GridColumns * SpacingX) / 2.0f + (SpacingX / 2.0f) + GridStartOffset.X;
+	const float StartY = GridStartOffset.Y;
+	const float StartZ = GridStartOffset.Z;
+
+	for (int32 Row = GridRows - 1; Row >= 0; --Row)
+	{
+		for (int32 Col = 0; Col < GridColumns; ++Col)
+		{
+			FCellarSlot NewSlot;
+			NewSlot.LocalLocation = FVector(StartX + (Col * SpacingX), StartY, StartZ + (Row * SpacingZ));
+			GridSlots.Add(NewSlot);
+		}
+	}
+
+#if WITH_EDITOR
+	if (GetWorld() && !GetWorld()->IsGameWorld())
+	{
+		FlushPersistentDebugLines(GetWorld()); 
+
+		// Apply BottleRestingRotation in the shelf's local space so the preview matches real placement
+		const FQuat BoxWorldRot = Transform.TransformRotation(BottleRestingRotation.Quaternion());
+		
+		for (const FCellarSlot& Slot : GridSlots)
+		{
+			const FVector WorldLoc = Transform.TransformPosition(Slot.LocalLocation);
+			
+			// Standing bottle bounds (4cm radius, 15cm half-height) rotated flat by BoxWorldRot
+			DrawDebugBox(GetWorld(), WorldLoc, FVector(4.0f, 4.0f, 15.0f), BoxWorldRot, FColor::Green, true, -1.0f, 0, 1.5f);
+		}
+	}
+#endif
+}
+
+void AWCOShelfBase::UpdateVisualStickers()
+{
+	auto RefreshSingleSticker = [this](UWidgetComponent* StickerComp, int32 QuotaIndex)
+	{
+		if (!StickerComp) return;
+
+		if (!ActiveQuotas.IsValidIndex(QuotaIndex))
+		{
+			StickerComp->SetVisibility(false);
+			return;
+		}
+
+		StickerComp->SetVisibility(true);
+
+		if (StickerWidgetClass && StickerComp->GetWidgetClass() != StickerWidgetClass)
+		{
+			StickerComp->SetWidgetClass(StickerWidgetClass);
+		}
+
+		StickerComp->InitWidget();
+
+		if (UWCOShelfStickerWidget* StickerWidget = Cast<UWCOShelfStickerWidget>(StickerComp->GetUserWidgetObject()))
+		{
+			const FWCOCategoryQuota& Quota = ActiveQuotas[QuotaIndex];
+			StickerWidget->UpdateStickerData(
+				GetQuotaDisplayName(Quota),
+				CountBottlesMatchingQuota(Quota),
+				Quota.TargetAmount
+			);
+			StickerComp->RequestRedraw();
+		}
+	};
+
+	RefreshSingleSticker(TopQuotaSticker, 0);
+	RefreshSingleSticker(MiddleQuotaSticker, 1);
+}
+
 bool AWCOShelfBase::CanAcceptBottle(const FWineData& BottleData)
 {
+	// 1. Verify there is at least one empty slot on the grid
+	bool bHasEmptySlot = false;
+	for (const FCellarSlot& Slot : GridSlots)
+	{
+		if (!Slot.bIsOccupied)
+		{
+			bHasEmptySlot = true;
+			break;
+		}
+	}
+	if (!bHasEmptySlot) return false;
+
+	// 2. Allow any bottle in Free Placement mode
+	if (ActiveMode == EWCOSortingMode::None) return true;
+
+	// 3. Fetch the Data Table from the Game Mode to inspect already-placed bottles
+	const AWCOGameModeBase* CurrentGM = Cast<AWCOGameModeBase>(UGameplayStatics::GetGameMode(this));
+	const UDataTable* WineDB = CurrentGM ? CurrentGM->GetWineDatabase() : nullptr;
+	if (!WineDB) return false;
+
+	static const FString ContextString(TEXT("QuotaValidation"));
+
+	// 4. Check if the held bottle matches any active quota that hasn't hit its target yet
 	for (const FWCOCategoryQuota& Quota : ActiveQuotas)
 	{
 		if (BottleMatchesQuota(BottleData, Quota))
 		{
 			int32 CurrentCount = 0;
-			for (const UWCOSlotComponent* Slot : ShelfSlots)
+
+			for (const FCellarSlot& Slot : GridSlots)
 			{
-				// Loop through all bottles on this specific plank
-				for (const AWCOBottleBase* Bottle : Slot->StoredBottles)
+				if (Slot.bIsOccupied && !Slot.StoredWineRow.IsNone())
 				{
-					if (BottleMatchesQuota(Bottle->GetBottleData(), Quota))
+					// Pass false for bWarnIfRowMissing to avoid log spam during checks
+					if (const FWineData* PlacedData = WineDB->FindRow<FWineData>(Slot.StoredWineRow, ContextString, false))
 					{
-						CurrentCount++;
+						if (BottleMatchesQuota(*PlacedData, Quota))
+						{
+							CurrentCount++;
+						}
 					}
 				}
 			}
@@ -190,72 +263,82 @@ bool AWCOShelfBase::CanAcceptBottle(const FWineData& BottleData)
 			}
 		}
 	}
+
 	return false;
 }
 
 void AWCOShelfBase::EvaluateShelfCompletion(AWCOCharacter* Interactor)
 {
-	// 1. Exploit prevention: If they already got the big bonus, don't calculate again
-	if (bHasAwardedCompletionXP) return; 
+	if (bHasAwardedCompletionXP) return;
 
-	bool bIsComplete = true;
-
-	if (ActiveQuotas.Num() > 0)
+	// 1. Loop through the math grid to see if every slot is occupied
+	for (const FCellarSlot& Slot : GridSlots)
 	{
-		// 2. Check if every single quota target has been met
-		for (const FWCOCategoryQuota& Quota : ActiveQuotas)
+		if (!Slot.bIsOccupied)
 		{
-			int32 CurrentCount = 0;
-			
-			for (const UWCOSlotComponent* Slot : ShelfSlots)
-			{
-				for (const AWCOBottleBase* Bottle : Slot->StoredBottles)
-				{
-					if (BottleMatchesQuota(Bottle->GetBottleData(), Quota))
-					{
-						CurrentCount++;
-					}
-				}
-			}
-
-			// If even one quota falls short, the shelf is not complete
-			if (CurrentCount < Quota.TargetAmount)
-			{
-				bIsComplete = false;
-				break;
-			}
-		}
-	}
-	else
-	{
-		// 3. Fallback: If this is a Sandbox shelf with no quotas, check if it is physically full
-		for (const UWCOSlotComponent* Slot : ShelfSlots)
-		{
-			if (!Slot->IsFull())
-			{
-				bIsComplete = false;
-				break; 
-			}
+			return; // We found an empty slot, abort!
 		}
 	}
 
-	// 4. Reward the player!
-	if (bIsComplete)
+	// 2. If we make it here, the shelf is 100% full. Award the XP!
+	bHasAwardedCompletionXP = true;
+	
+	if (Interactor)
 	{
-		bHasAwardedCompletionXP = true; // Lock the shelf from giving this bonus again
-
 		if (UWCOSkillComponent* SkillComp = Interactor->FindComponentByClass<UWCOSkillComponent>())
 		{
-			SkillComp->AddXP(500);
-			UE_LOG(LogTemp, Warning, TEXT("Shelf Completed! Awarded 500 Bonus XP."));
+			SkillComp->AddXP(500); // Or whatever your shelf reward is
 		}
-
-		// Optional: Play a "Success" sound effect or particle burst here!
 	}
 	
 	if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 	{
 		GI->AutosaveGame();
+	}
+}
+
+int32 AWCOShelfBase::CountBottlesMatchingQuota(const FWCOCategoryQuota& Quota) const
+{
+	const AWCOGameModeBase* CurrentGM = Cast<AWCOGameModeBase>(UGameplayStatics::GetGameMode(this));
+	const UDataTable* WineDB = CurrentGM ? CurrentGM->GetWineDatabase() : nullptr;
+	if (!WineDB) return 0;
+
+	static const FString ContextString(TEXT("QuotaCount"));
+	int32 CurrentCount = 0;
+
+	for (const FCellarSlot& Slot : GridSlots)
+	{
+		if (Slot.bIsOccupied && !Slot.StoredWineRow.IsNone())
+		{
+			if (const FWineData* PlacedData = WineDB->FindRow<FWineData>(Slot.StoredWineRow, ContextString, false))
+			{
+				if (BottleMatchesQuota(*PlacedData, Quota))
+				{
+					CurrentCount++;
+				}
+			}
+		}
+	}
+
+	return CurrentCount;
+}
+
+FString AWCOShelfBase::GetQuotaDisplayName(const FWCOCategoryQuota& Quota) const
+{
+	switch (ActiveMode)
+	{
+	case EWCOSortingMode::PerGrape:
+		return StaticEnum<EWineGrape>()->GetDisplayNameTextByValue(static_cast<int64>(Quota.GrapeTarget)).ToString();
+
+	case EWCOSortingMode::PerRegion:
+		return StaticEnum<EWineRegion>()->GetDisplayNameTextByValue(static_cast<int64>(Quota.RegionTarget)).ToString();
+
+	case EWCOSortingMode::PerBottle:
+		return StaticEnum<EBottleStyle>()->GetDisplayNameTextByValue(static_cast<int64>(Quota.StyleTarget)).ToString();
+
+	case EWCOSortingMode::None:
+	default:
+		return TEXT("Any Wine");
 	}
 }
 

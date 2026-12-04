@@ -55,6 +55,9 @@ public:
 	UTextBlock* Txt_SkillMenuKey;
 	
 	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_CrouchKey;
+	
+	UPROPERTY(meta = (BindWidgetOptional))
 	UCanvasPanel* GameplayContainer;
 	
 	// --- Settings Menu ---

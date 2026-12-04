@@ -14,7 +14,6 @@
 #include "WineCellar/Actors/WCOBottleBase.h"
 #include "WineCellar/Character/WCOCharacter.h"
 #include "WineCellar/Shelf/WCOShelfBase.h"
-#include "WineCellar/Shelf/WCOSlotComponent.h"
 #include "WineCellar/Skills/WCOSkillComponent.h"
 
 void UWCOMasterUI::NativeConstruct()
@@ -126,6 +125,11 @@ void UWCOMasterUI::UpdateInputPrompts(bool bIsGamepad)
 	{
 		Txt_SkillMenuKey->SetText(FText::FromString(bIsGamepad ? TEXT("[ Y ] Upgrade Skills") : TEXT("[ T ] Upgrade Skills")));
 	}
+	
+	if (Txt_CrouchKey)
+	{
+		Txt_CrouchKey->SetText(FText::FromString(bIsGamepad ? TEXT("[ RSB ] Crouch") : TEXT("[ C ] Crouch")));
+	}
 }
 
 void UWCOMasterUI::OpenSettingsMenu()
@@ -225,13 +229,13 @@ void UWCOMasterUI::RefreshProgressText()
 		{
 			if (Shelf->IsShelfComplete()) CompletedShelves++;
 
-			// Tally up the capacity and contents of every plank on this shelf
-			for (const UWCOSlotComponent* SlotComponent : Shelf->ShelfSlots)
+			TotalBottleCapacity += Shelf->GridSlots.Num();
+			
+			for (const FCellarSlot& CellarSlot : Shelf->GridSlots)
 			{
-				if (SlotComponent)
+				if (CellarSlot.bIsOccupied)
 				{
-					TotalBottleCapacity += SlotComponent->MaxCapacity;
-					PlacedBottles += SlotComponent->StoredBottles.Num();
+					PlacedBottles++;
 				}
 			}
 		}

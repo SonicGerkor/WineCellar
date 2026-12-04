@@ -8,11 +8,27 @@
 #include "WineCellar/Interfaces/WCOInteractable.h"
 #include "WCOShelfBase.generated.h"
 
+class UWCOShelfStickerWidget;
+class UWidgetComponent;
 enum class EWCOSortingMode : uint8;
 struct FWineData;
 class UStaticMeshComponent;
-class UWCOSlotComponent;
 class UTextRenderComponent;
+
+USTRUCT(BlueprintType)
+struct FCellarSlot
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere)
+	FVector LocalLocation = FVector::ZeroVector;
+
+	UPROPERTY(VisibleAnywhere)
+	bool bIsOccupied = false;
+
+	UPROPERTY(VisibleAnywhere)
+	FName StoredWineRow = NAME_None;
+};
 
 UCLASS()
 class WINECELLAR_API AWCOShelfBase : public AActor, public IWCOInteractable
@@ -30,17 +46,52 @@ public:
 	// Keep a reference to the current mode to make validation easy
 	EWCOSortingMode ActiveMode;
 	
+	// The lightweight array replacing your component list
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grid")
+	TArray<FCellarSlot> GridSlots;
+
+	// How many bottles fit horizontally on one plank.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
+	int32 GridColumns = 10;
+
+	// How many planks/shelves exist vertically.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
+	int32 GridRows = 5;
+
+	// The distance (in cm) between each bottle side-to-side.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
+	float SpacingX = 15.0f;
+
+	// The height (in cm) between each plank.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
+	float SpacingZ = 30.0f;
+	
+	// Offsets the entire grid (use Z to lift off the bottom plank, Y to adjust shelf depth)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
+	FVector GridStartOffset = FVector(0.0f, 0.0f, 12.0f);
+
+	// Local rotation applied to placed bottles and editor preview boxes
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
+	FRotator BottleRestingRotation = FRotator(0.0f, 0.0f, 90.0f);
+
+	// Overriding this allows the grid to generate instantly in the Editor
+	virtual void OnConstruction(const FTransform& Transform) override;
+	
 	// The physical frame of the shelf
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UStaticMeshComponent* ShelfMesh;
 	
-	// The 3D text sticker on the shelf
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	UTextRenderComponent* CategoryLabel;
+	UWidgetComponent* TopQuotaSticker;
 
-	// Dynamically populated array of all slots attached to this shelf
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Slots")
-	TArray<UWCOSlotComponent*> ShelfSlots;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	UWidgetComponent* MiddleQuotaSticker;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UWCOShelfStickerWidget> StickerWidgetClass;
+	
+	UFUNCTION(BlueprintCallable, Category = "Sorting Rules")
+	void UpdateVisualStickers();
 	
 	// MAP: Uses your Game Mode enum as the key to map multiple quotas
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sorting Rules")
@@ -64,10 +115,9 @@ protected:
 private:
 	
 	void EvaluateShelfCompletion(AWCOCharacter* Interactor);
-	void UpdateVisualSticker();
-	
-	// Now passes the whole quota so we can check the correct variable based on the active mode
-	bool BottleMatchesQuota(const FWineData& BottleData, const FWCOCategoryQuota& Quota);
+	bool BottleMatchesQuota(const FWineData& BottleData, const FWCOCategoryQuota& Quota) const;
+	int32 CountBottlesMatchingQuota(const FWCOCategoryQuota& Quota) const;
+	FString GetQuotaDisplayName(const FWCOCategoryQuota& Quota) const;
 	
 	bool bHasAwardedCompletionXP = false;
 };
