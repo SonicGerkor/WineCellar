@@ -17,3 +17,17 @@ void AWCOHUD::BeginPlay()
 		}
 	}
 }
+
+void AWCOHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (MasterUIInstance)
+	{
+		// Force the widget to detach from the viewport/world
+		MasterUIInstance->RemoveFromParent();
+		
+		// Clear the pointer so it can be garbage collected
+		MasterUIInstance = nullptr;
+	}
+
+	Super::EndPlay(EndPlayReason);
+}

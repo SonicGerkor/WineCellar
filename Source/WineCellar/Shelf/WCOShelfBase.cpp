@@ -86,15 +86,39 @@ void AWCOShelfBase::Interact(AWCOCharacter* Interactor)
 	AWCOBottleBase* BottleToPlace = Interactor->GetNextBottleToPlace();
 	if (!BottleToPlace || !CanAcceptBottle(BottleToPlace->GetBottleData())) return;
 
-	// Find the first open slot in order (top-left to bottom-right)
 	int32 TargetSlotIndex = -1;
-	for (int32 i = 0; i < GridSlots.Num(); ++i)
+	int32 SlotOffset = 0;
+
+	// Loop through each active rule on this shelf
+	for (const FWCOCategoryQuota& Quota : ActiveQuotas)
 	{
-		if (!GridSlots[i].bIsOccupied)
+		// 1. Does the bottle match this specific rule?
+		if (BottleMatchesQuota(BottleToPlace->GetBottleData(), Quota))
 		{
-			TargetSlotIndex = i;
-			break;
+			// 2. Is there still room for this specific rule?
+			if (CountBottlesMatchingQuota(Quota) < Quota.TargetAmount)
+			{
+				// 3. Search for an empty physical slot ONLY inside this rule's designated grid zone
+				const int32 EndSlot = SlotOffset + Quota.TargetAmount;
+				for (int32 i = SlotOffset; i < EndSlot && i < GridSlots.Num(); ++i)
+				{
+					if (!GridSlots[i].bIsOccupied)
+					{
+						TargetSlotIndex = i;
+						break;
+					}
+				}
+				
+				if (TargetSlotIndex != -1)
+				{
+					break; // Found our slot!
+				}
+			}
 		}
+		
+		// 4. If it didn't match, shift the starting offset forward by this quota's target amount 
+		// (e.g., skips slots 0-9 so the bottom sticker starts searching at slot 10)
+		SlotOffset += Quota.TargetAmount;
 	}
 
 	if (TargetSlotIndex != -1)

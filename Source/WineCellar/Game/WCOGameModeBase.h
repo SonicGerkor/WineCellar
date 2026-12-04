@@ -41,6 +41,18 @@ public:
 	
 	UFUNCTION(BlueprintPure, Category = "Save System")
 	FORCEINLINE UDataTable* GetWineDatabase() const { return WineDatabaseTable; }
+	
+	UFUNCTION(BlueprintPure, Category = "Sorting Rules")
+	FString GetActiveSortingRuleText() const
+	{
+		switch (ActiveSortingMode)
+		{
+			case EWCOSortingMode::PerGrape: return TEXT("Grape Type");
+			case EWCOSortingMode::PerRegion: return TEXT("Region");
+			case EWCOSortingMode::PerBottle: return TEXT("Bottle Style");
+			default: return TEXT("Free Placement");
+		}
+	}
 
 protected:
 	
