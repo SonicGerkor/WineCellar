@@ -7,6 +7,7 @@
 #include "WineCellar/FloorSpawner/WCOFloorSpawner.h"
 #include "WineCellar/SaveGame/WCOSaveGame.h"
 #include "WineCellar/Shelf/WCOShelfBase.h"
+#include "WineCellar/Subsystems/WCOBottleRenderSubsystem.h"
 #include "WineCellar/UI/WCOHUD.h"
 #include "WineCellar/UI/WCOMasterUI.h"
 
@@ -68,7 +69,7 @@ void AWCOGameModeBase::BeginPlay()
 	}
 	
 	// 3. Start the autosave timer
-	GetWorld()->GetTimerManager().SetTimer(AutosaveTimerHandle, this, &AWCOGameModeBase::TriggerAutosave, 300.0f, true);
+	GetWorld()->GetTimerManager().SetTimer(AutosaveTimerHandle, this, &AWCOGameModeBase::TriggerAutosave, 20.0f, true);
 }
 
 void AWCOGameModeBase::TriggerAutosave()
@@ -88,85 +89,129 @@ void AWCOGameModeBase::TriggerAutosave()
 	}
 }
 
+UStaticMesh* AWCOGameModeBase::ResolveBottleMesh(const FName& WineRowName) const
+{
+	// 1. Check the per-style mesh map first (ready for your 4 meshes tomorrow)
+	if (WineDatabaseTable && !WineRowName.IsNone())
+	{
+		static const FString ContextString(TEXT("ResolveBottleMesh"));
+		if (const FWineData* FoundData = WineDatabaseTable->FindRow<FWineData>(WineRowName, ContextString, false))
+		{
+			if (const TObjectPtr<UStaticMesh>* MappedMesh = BottleStyleMeshes.Find(FoundData->BottleStyle))
+			{
+				if (IsValid(*MappedMesh))
+				{
+					return *MappedMesh;
+				}
+			}
+		}
+	}
+
+	// 2. Fallback: grab the placeholder StaticMesh directly from BP_BottleBase's Class Default Object
+	if (BottleClass)
+	{
+		if (const AWCOBottleBase* DefaultBottle = Cast<AWCOBottleBase>(BottleClass->GetDefaultObject()))
+		{
+			if (DefaultBottle->BottleMesh)
+			{
+				return DefaultBottle->BottleMesh->GetStaticMesh();
+			}
+		}
+	}
+
+	return nullptr;
+}
+
 void AWCOGameModeBase::SaveCellarState()
 {
 	UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance());
 	if (!GI || !GI->CurrentSaveData) return;
 
 	GI->CurrentSaveData->SavedBottles.Empty();
+	GI->CurrentSaveData->SavedShelves.Empty();
 
-	TArray<AActor*> FoundBottles;
+	int32 SavedFloorCount = 0;
+	int32 SavedShelvedCount = 0;
+
+	// 1. Save remaining live bottle actors (floor bottles or a bottle currently held by the player)
 	if (BottleClass)
 	{
+		TArray<AActor*> FoundBottles;
 		UGameplayStatics::GetAllActorsOfClass(GetWorld(), BottleClass, FoundBottles);
 
 		for (AActor* Actor : FoundBottles)
 		{
-			if (const AWCOBottleBase* Bottle = Cast<AWCOBottleBase>(Actor))
+			const AWCOBottleBase* Bottle = Cast<AWCOBottleBase>(Actor);
+			if (!Bottle) continue;
+
+			// Skip bottles mid-flight or still attached to a shelf—their slot is already reserved in GridSlots
+			// and will be saved cleanly in Step 2 (prevents duplicates if autosave fires mid-flight)
+			if (Bottle->IsFlyingToSlot() || Cast<AWCOShelfBase>(Bottle->GetAttachParentActor()))
 			{
-				FSavedBottleData NewBottleData;
-				
-				// 1. Save its exact physical location in the cellar
-				NewBottleData.WorldTransform = Bottle->GetActorTransform();
-				
-				// 2. Save its identity
-				NewBottleData.WineRowName = Bottle->WineRowName;
+				continue;
+			}
 
-				// 3. Save its parent shelf (if it is attached to one)
-				if (const AActor* ParentActor = Bottle->GetAttachParentActor())
-				{
-					NewBottleData.ParentShelfName = ParentActor->GetFName();
+			FSavedBottleData FloorBottleData;
+			FloorBottleData.WorldTransform = Bottle->GetActorTransform();
+			FloorBottleData.WineRowName = Bottle->WineRowName;
+			FloorBottleData.ParentShelfName = NAME_None;
+			FloorBottleData.ShelfSlotIndex = -1;
 
-					// Find exactly which slot this bottle is sitting in!
-					if (const AWCOShelfBase* Shelf = Cast<AWCOShelfBase>(ParentActor))
-					{
-						const FVector BottleLocalLoc = Bottle->GetRootComponent()->GetRelativeLocation();
-						
-						// Default to -1 so we don't accidentally load into slot 0 if something goes wrong
-						NewBottleData.ShelfSlotIndex = -1; 
-						
-						for (int32 i = 0; i < Shelf->GridSlots.Num(); ++i)
-						{
-							// Compare the bottle's local location to the grid slot's location (with a 2cm tolerance for floating point rounding)
-							if (Shelf->GridSlots[i].LocalLocation.Equals(BottleLocalLoc, 2.0f))
-							{
-								NewBottleData.ShelfSlotIndex = i;
-								break;
-							}
-						}
-					}
-				}
-				else
-				{
-					// If it's just lying on the floor, ensure it has no parent or slot index
-					NewBottleData.ParentShelfName = NAME_None;
-					NewBottleData.ShelfSlotIndex = -1;
-				}
-				
-				GI->CurrentSaveData->SavedBottles.Add(NewBottleData);
+			GI->CurrentSaveData->SavedBottles.Add(FloorBottleData);
+			SavedFloorCount++;
+		}
+	}
+
+	// Grab the default bottle scale once so shelved ISM instances match BP_BottleBase even if a shelf is scaled
+	FVector DefaultBottleScale = FVector::OneVector;
+	if (BottleClass)
+	{
+		if (const AWCOBottleBase* DefaultBottle = Cast<AWCOBottleBase>(BottleClass->GetDefaultObject()))
+		{
+			if (DefaultBottle->BottleMesh)
+			{
+				DefaultBottleScale = DefaultBottle->BottleMesh->GetRelativeScale3D();
 			}
 		}
 	}
-	
-	GI->CurrentSaveData->SavedShelves.Empty();
-	
+
+	// 2. Save every shelf's quotas AND reconstruct shelved bottle data directly from GridSlots
 	TArray<AActor*> ShelfActors;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AWCOShelfBase::StaticClass(), ShelfActors);
-	
+
 	for (AActor* Actor : ShelfActors)
 	{
-		if (const AWCOShelfBase* Shelf = Cast<AWCOShelfBase>(Actor))
+		const AWCOShelfBase* Shelf = Cast<AWCOShelfBase>(Actor);
+		if (!Shelf) continue;
+
+		FSavedShelfData ShelfData;
+		ShelfData.ShelfName = Shelf->GetFName();
+		ShelfData.SavedQuotas = Shelf->ActiveQuotas;
+		GI->CurrentSaveData->SavedShelves.Add(ShelfData);
+
+		const FTransform& ShelfTransform = Shelf->GetActorTransform();
+		const FQuat SlotWorldRot = ShelfTransform.TransformRotation(Shelf->BottleRestingRotation.Quaternion());
+
+		for (int32 SlotIndex = 0; SlotIndex < Shelf->GridSlots.Num(); ++SlotIndex)
 		{
-			FSavedShelfData ShelfData;
-			ShelfData.ShelfName = Shelf->GetFName();
-			ShelfData.SavedQuotas = Shelf->ActiveQuotas;
-			
-			GI->CurrentSaveData->SavedShelves.Add(ShelfData);
+			const FCellarSlot& Slot = Shelf->GridSlots[SlotIndex];
+			if (!Slot.bIsOccupied) continue;
+
+			FSavedBottleData ShelvedBottleData;
+			ShelvedBottleData.WineRowName = Slot.StoredWineRow;
+			ShelvedBottleData.ParentShelfName = Shelf->GetFName();
+			ShelvedBottleData.ShelfSlotIndex = SlotIndex;
+
+			const FVector SlotWorldLoc = ShelfTransform.TransformPosition(Slot.LocalLocation);
+			ShelvedBottleData.WorldTransform = FTransform(SlotWorldRot, SlotWorldLoc, DefaultBottleScale);
+
+			GI->CurrentSaveData->SavedBottles.Add(ShelvedBottleData);
+			SavedShelvedCount++;
 		}
 	}
 
 	GI->SaveGame();
-	UE_LOG(LogTemp, Warning, TEXT("Saved %d bottles to disk!"), FoundBottles.Num());
+	UE_LOG(LogTemp, Warning, TEXT("Saved %d shelved bottles and %d floor bottles to disk!"), SavedShelvedCount, SavedFloorCount);
 }
 
 void AWCOGameModeBase::LoadCellarState()
@@ -174,64 +219,85 @@ void AWCOGameModeBase::LoadCellarState()
 	const UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance());
 	if (!GI || !GI->CurrentSaveData || !BottleClass) return;
 
-	// 1. Build a quick lookup map of all shelves in the level to avoid slow searches during the loop
+	UWCOBottleRenderSubsystem* RenderSubsystem = GetWorld()->GetSubsystem<UWCOBottleRenderSubsystem>();
+	if (RenderSubsystem)
+	{
+		// Prevents duplicate instances if LoadCellarState is ever triggered mid-session (e.g., F9 debug key)
+		RenderSubsystem->ClearAllInstances();
+	}
+
+	// 1. Build a quick lookup map of all shelves and reset their grid occupancy
 	TArray<AActor*> ShelfActors;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AWCOShelfBase::StaticClass(), ShelfActors);
-	
+
 	TMap<FName, AWCOShelfBase*> ShelfMap;
 	for (AActor* Actor : ShelfActors)
 	{
 		if (AWCOShelfBase* Shelf = Cast<AWCOShelfBase>(Actor))
 		{
+			for (FCellarSlot& Slot : Shelf->GridSlots)
+			{
+				Slot.bIsOccupied = false;
+				Slot.StoredWineRow = NAME_None;
+			}
 			ShelfMap.Add(Shelf->GetFName(), Shelf);
 		}
 	}
 
-	// 2. Spawn and configure the bottles
+	int32 LoadedShelvedCount = 0;
+	int32 LoadedFloorCount = 0;
+
+	// 2. Load each saved bottle as either a lightweight ISM instance (shelved) or an interactive actor (floor)
 	for (const FSavedBottleData& SavedBottle : GI->CurrentSaveData->SavedBottles)
 	{
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-		if (AWCOBottleBase* SpawnedBottle = GetWorld()->SpawnActor<AWCOBottleBase>(BottleClass, SavedBottle.WorldTransform, SpawnParams))
+		if (!SavedBottle.ParentShelfName.IsNone())
 		{
-			SpawnedBottle->WineRowName = SavedBottle.WineRowName;
-
-			if (WineDatabaseTable && !SavedBottle.WineRowName.IsNone())
+			// SHELVED BOTTLE: No SpawnActor! Update shelf grid memory and push directly to the ISM subsystem
+			if (AWCOShelfBase** FoundShelf = ShelfMap.Find(SavedBottle.ParentShelfName))
 			{
-				static const FString ContextString(TEXT("CellarLoad"));
-				if (const FWineData* FoundData = WineDatabaseTable->FindRow<FWineData>(SavedBottle.WineRowName, ContextString))
-				{
-					SpawnedBottle->InitializeWine(*FoundData);
-				}
-			}
+				AWCOShelfBase* Shelf = *FoundShelf;
 
-			SpawnedBottle->OnPlaced();
-
-			// 3. Re-link the bottle to its shelf's internal grid memory
-			if (!SavedBottle.ParentShelfName.IsNone())
-			{
-				if (AWCOShelfBase** FoundShelf = ShelfMap.Find(SavedBottle.ParentShelfName))
+				if (Shelf->GridSlots.IsValidIndex(SavedBottle.ShelfSlotIndex))
 				{
-					AWCOShelfBase* Shelf = *FoundShelf;
-					
-					if (Shelf->GridSlots.IsValidIndex(SavedBottle.ShelfSlotIndex))
+					Shelf->GridSlots[SavedBottle.ShelfSlotIndex].bIsOccupied = true;
+					Shelf->GridSlots[SavedBottle.ShelfSlotIndex].StoredWineRow = SavedBottle.WineRowName;
+
+					if (RenderSubsystem)
 					{
-						// Mark the slot as taken so the player can't place a second bottle inside it
-						Shelf->GridSlots[SavedBottle.ShelfSlotIndex].bIsOccupied = true;
-						
-						// Store the RowName so CountBottlesMatchingQuota can read it
-						Shelf->GridSlots[SavedBottle.ShelfSlotIndex].StoredWineRow = SavedBottle.WineRowName;
-						
-						// Reattach the physical mesh to the shelf for a clean hierarchy
-						SpawnedBottle->AttachToComponent(Shelf->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
+						if (UStaticMesh* TargetMesh = ResolveBottleMesh(SavedBottle.WineRowName))
+						{
+							RenderSubsystem->AddStaticBottle(TargetMesh, SavedBottle.WorldTransform, {});
+							LoadedShelvedCount++;
+						}
 					}
 				}
 			}
 		}
+		else
+		{
+			// FLOOR BOTTLE: Spawn a real interactive actor so the player can still pick it up
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+			if (AWCOBottleBase* SpawnedBottle = GetWorld()->SpawnActor<AWCOBottleBase>(BottleClass, SavedBottle.WorldTransform, SpawnParams))
+			{
+				SpawnedBottle->WineRowName = SavedBottle.WineRowName;
+
+				if (WineDatabaseTable && !SavedBottle.WineRowName.IsNone())
+				{
+					static const FString ContextString(TEXT("CellarLoad"));
+					if (const FWineData* FoundData = WineDatabaseTable->FindRow<FWineData>(SavedBottle.WineRowName, ContextString))
+					{
+						SpawnedBottle->InitializeWine(*FoundData);
+					}
+				}
+
+				LoadedFloorCount++;
+			}
+		}
 	}
-	
-	// 4. Now that all grids are populated, tell every shelf to count its bottles and update its UI stickers
+
+	// 3. Recount quotas and redraw all shelf UI stickers
 	for (AActor* Actor : ShelfActors)
 	{
 		if (AWCOShelfBase* Shelf = Cast<AWCOShelfBase>(Actor))
@@ -239,8 +305,8 @@ void AWCOGameModeBase::LoadCellarState()
 			Shelf->UpdateVisualStickers();
 		}
 	}
-	
-	UE_LOG(LogTemp, Warning, TEXT("Loaded %d bottles into the cellar!"), GI->CurrentSaveData->SavedBottles.Num());
+
+	UE_LOG(LogTemp, Warning, TEXT("Loaded %d shelved ISM instances and %d floor bottle actors!"), LoadedShelvedCount, LoadedFloorCount);
 }
 
 void AWCOGameModeBase::GenerateNewLevel()

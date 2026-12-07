@@ -1,13 +1,13 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "WCOBottleBase.h"
-
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "WineCellar/Character/WCOCharacter.h"
 #include "WineCellar/Label/WCOLabelWidget.h"
+#include "WineCellar/Subsystems/WCOBottleRenderSubsystem.h"
 
 AWCOBottleBase::AWCOBottleBase()
 {
@@ -39,30 +39,7 @@ void AWCOBottleBase::Tick(float DeltaTime)
 
 	if (!bIsFlyingToSlot) return;
 
-	FlyElapsed += DeltaTime;
-	const float RawAlpha = FMath::Clamp(FlyElapsed / FlyDuration, 0.0f, 1.0f);
-	const float SmoothAlpha = FMath::InterpEaseOut(0.0f, 1.0f, RawAlpha, 2.5f);
-
-	const FVector NewLoc = FMath::Lerp(StartRelLocation, TargetRelLocation, SmoothAlpha);
-	const FRotator NewRot = FQuat::Slerp(StartRelRotation.Quaternion(), TargetRelRotation.Quaternion(), SmoothAlpha).Rotator();
-
-	SetActorRelativeLocation(NewLoc);
-	SetActorRelativeRotation(NewRot);
-
-	if (RawAlpha >= 1.0f)
-	{
-		bIsFlyingToSlot = false;
-		SetActorRelativeLocation(TargetRelLocation);
-		SetActorRelativeRotation(TargetRelRotation);
-
-		if (BottleMesh)
-		{
-			BottleMesh->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
-		}
-
-		// Shut off Tick once locked into the slot
-		SetActorTickEnabled(false);
-	}
+	if (OptimizeMesh(DeltaTime)) return;
 }
 
 void AWCOBottleBase::InitializeWine(const FWineData& InData)
@@ -163,6 +140,48 @@ void AWCOBottleBase::Interact(AWCOCharacter* Interactor)
 		// 4. Tell the player they are now officially holding this bottle
 		Interactor->PickUpBottle(this);
 	}
+}
+
+bool AWCOBottleBase::OptimizeMesh(float DeltaTime)
+{
+	FlyElapsed += DeltaTime;
+	const float RawAlpha = FMath::Clamp(FlyElapsed / FlyDuration, 0.0f, 1.0f);
+	const float SmoothAlpha = FMath::InterpEaseOut(0.0f, 1.0f, RawAlpha, 2.5f);
+
+	const FVector NewLoc = FMath::Lerp(StartRelLocation, TargetRelLocation, SmoothAlpha);
+	const FRotator NewRot = FQuat::Slerp(StartRelRotation.Quaternion(), TargetRelRotation.Quaternion(), SmoothAlpha).Rotator();
+
+	SetActorRelativeLocation(NewLoc);
+	SetActorRelativeRotation(NewRot);
+
+	if (RawAlpha >= 1.0f)
+	{
+		bIsFlyingToSlot = false;
+		SetActorRelativeLocation(TargetRelLocation);
+		SetActorRelativeRotation(TargetRelRotation);
+
+		// Shut off Tick immediately
+		SetActorTickEnabled(false);
+
+		// Convert this bottle into a zero-collision ISM instance and destroy the actor
+		if (BottleMesh && BottleMesh->GetStaticMesh())
+		{
+			if (UWCOBottleRenderSubsystem* RenderSubsystem = GetWorld()->GetSubsystem<UWCOBottleRenderSubsystem>())
+			{
+				// Empty CustomData for now; later this can pass glass tint / label index floats
+				RenderSubsystem->AddStaticBottle(BottleMesh->GetStaticMesh(), GetActorTransform(), {});
+				Destroy();
+				return true;
+			}
+		}
+
+		// Fallback only if the subsystem or mesh is unavailable
+		if (BottleMesh)
+		{
+			BottleMesh->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+		}
+	}
+	return false;
 }
 
 void AWCOBottleBase::Highlight()

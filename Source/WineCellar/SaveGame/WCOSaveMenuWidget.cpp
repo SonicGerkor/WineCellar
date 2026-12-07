@@ -36,26 +36,24 @@ void UWCOSaveMenuWidget::InitializeMenu(bool bInLoadMode)
 {
 	bIsLoadMode = bInLoadMode;
 
-	if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
+	if (const UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 	{
 		UWCOSaveSlotWidget* SlotsArray[3] = { Slot_1, Slot_2, Slot_3 };
 
 		for (int32 i = 0; i < 3; i++)
 		{
 			const int32 ActualSlotIndex = i + 1; 
-			FString TargetSlotString = FString::Printf(TEXT("CellarSlot_%d"), ActualSlotIndex);
+			const FString TargetSlotString = FString::Printf(TEXT("CellarSlot_%d"), ActualSlotIndex);
 
 			if (UGameplayStatics::DoesSaveGameExist(TargetSlotString, 0))
 			{
 				if (const UWCOSaveGame* LoadedSave = Cast<UWCOSaveGame>(UGameplayStatics::LoadGameFromSlot(TargetSlotString, 0)))
 				{
-					// Pass bIsLoadMode
 					SlotsArray[i]->SetupSlot(ActualSlotIndex, true, bIsLoadMode, LoadedSave->SaveSlotName, LoadedSave->SommelierRank, LoadedSave->SelectedGameMode);
 				}
 			}
 			else
 			{
-				// Pass bIsLoadMode
 				SlotsArray[i]->SetupSlot(ActualSlotIndex, false, bIsLoadMode);
 			}
 		}

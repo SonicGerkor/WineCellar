@@ -66,6 +66,7 @@ public:
 
 	// Getter for the shelf logic to validate placement
 	FORCEINLINE FWineData GetBottleData() const { return BottleData; }
+	FORCEINLINE bool IsFlyingToSlot() const { return bIsFlyingToSlot; }
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Wine Details")
 	FName WineRowName;
@@ -78,7 +79,8 @@ public:
 protected:
 	
 	virtual void BeginPlay() override;
-	
+	bool OptimizeMesh(float DeltaTime);
+
 	FWineData BottleData;
 	
 private:

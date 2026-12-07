@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "WineCellar/Actors/WCOWineDBEnums.h"
 #include "WCOGameModeBase.generated.h"
 
 UENUM(BlueprintType)
@@ -69,10 +70,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Save System")
 	UDataTable* WineDatabaseTable;
 	
+	UPROPERTY(EditDefaultsOnly, Category = "Save System")
+	TMap<EBottleStyle, TObjectPtr<UStaticMesh>> BottleStyleMeshes;
+	
 private:
 	
 	FTimerHandle AutosaveTimerHandle;
 	
 	UFUNCTION()
 	void TriggerAutosave();
+	
+	UStaticMesh* ResolveBottleMesh(const FName& WineRowName) const;
 };
