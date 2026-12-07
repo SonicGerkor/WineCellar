@@ -2,6 +2,7 @@
 
 #include "WCOSavePromptWidget.h"
 
+#include "Components/Border.h"
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
 #include "Kismet/GameplayStatics.h"
@@ -14,6 +15,7 @@ void UWCOSavePromptWidget::NativeConstruct()
 
 	if (Btn_Confirm) Btn_Confirm->OnClicked.AddDynamic(this, &UWCOSavePromptWidget::OnConfirmClicked);
 	if (Btn_Cancel) Btn_Cancel->OnClicked.AddDynamic(this, &UWCOSavePromptWidget::OnCancelClicked);
+	if (Input_SaveName) Input_SaveName->OnTextChanged.AddDynamic(this, &UWCOSavePromptWidget::OnSaveNameTextChanged);
 }
 
 void UWCOSavePromptWidget::SetupPrompt(int32 InSlotIndex)
@@ -25,13 +27,38 @@ void UWCOSavePromptWidget::SetupPrompt(int32 InSlotIndex)
 		Input_SaveName->SetText(FText::GetEmpty());
 		Input_SaveName->SetKeyboardFocus();
 	}
+	
+	if (Btn_Confirm)
+	{
+		Btn_Confirm->SetIsEnabled(false);
+	}
+	
 	if (Dropdown_GameMode)
 	{
 		Dropdown_GameMode->ClearOptions();
-		Dropdown_GameMode->AddOption(TEXT("Per Bottle Type"));
 		Dropdown_GameMode->AddOption(TEXT("Per Grape Variety"));
 		Dropdown_GameMode->AddOption(TEXT("Per Region"));
+		Dropdown_GameMode->AddOption(TEXT("Per Bottle Type"));
 		Dropdown_GameMode->SetSelectedIndex(0);
+	}
+}
+
+void UWCOSavePromptWidget::OnSaveNameTextChanged(const FText& Text)
+{
+	// Check if the string is completely empty (ignoring spaces so they can't bypass it with the spacebar)
+	const bool bIsEmpty = FText::TrimPrecedingAndTrailing(Text).IsEmpty();
+
+	if (Btn_Confirm)
+	{
+		// Disable the custom button widget if the text box is empty
+		Btn_Confirm->SetIsEnabled(!bIsEmpty);
+	}
+
+	if (Border_SaveName)
+	{
+		// Flash a red border if invalid, or a clear/transparent border if valid
+		const FLinearColor OutlineColor = bIsEmpty ? FLinearColor::Red : FLinearColor(0.f, 0.f, 0.f, 0.f);
+		Border_SaveName->SetBrushColor(OutlineColor);
 	}
 }
 

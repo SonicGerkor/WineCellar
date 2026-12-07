@@ -6,11 +6,13 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOSaveSlotWidget.generated.h"
 
+class USizeBox;
+class UOverlay;
 class UTextBlock;
 class UButton;
 
-// A custom delegate to broadcast when this specific slot is clicked
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSlotClickedSignature, int32, SlotIndex);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSlotDeletedSignature, int32, SlotIndex);
 
 UCLASS()
 class WINECELLAR_API UWCOSaveSlotWidget : public UUserWidget
@@ -26,10 +28,14 @@ public:
 	// The event the parent menu will listen to
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnSlotClickedSignature OnSlotClicked;
+	
+	// The event the parent menu will listen to for deletion
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnSlotDeletedSignature OnSlotDeleted;
 
 	// Call this from the parent menu to populate the text
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void SetupSlot(int32 InSlotIndex, bool bIsPopulated, const FString& SaveName = TEXT(""), int32 SommelierRank = 0);
+	void SetupSlot(int32 InSlotIndex, bool bIsPopulated, bool bIsLoadMode, const FString& SaveName = TEXT(""), int32 SommelierRank = 0, const FString& GameMode = TEXT(""));
 
 protected:
 	
@@ -40,12 +46,27 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* Text_SaveName;
+	
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* Text_GameMode;
 
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* Text_RankInfo;
+	
+	UPROPERTY(meta = (BindWidget))
+	UOverlay* Overlay_Delete;
+	
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_Delete;
+	
+	UPROPERTY(meta = (BindWidgetOptional))
+	USizeBox* SizeBox_Delete;
 
 private:
 	
 	UFUNCTION()
 	void HandleSlotClicked();
+	
+	UFUNCTION()
+	void HandleDeleteClicked();
 };

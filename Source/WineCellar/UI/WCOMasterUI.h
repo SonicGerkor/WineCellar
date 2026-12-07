@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOMasterUI.generated.h"
 
+class UCircularThrobber;
 class UWCOPauseMenuWidget;
 class UTextBlock;
 class UScrollBox;
@@ -63,8 +64,16 @@ public:
 	// --- Settings Menu ---
 	UPROPERTY(meta = (BindWidgetOptional))
 	UWCOSettingsMenuWidget* SettingsMenuWidget;
+	
+	// --- AutoSave ---
+	UPROPERTY(meta = (BindWidgetOptional))
+	UOverlay* AutosaveOverlay; 
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UCircularThrobber* AutosaveThrobber;
 
 	void OpenSettingsMenu();
+	void ShowAutosaveIndicator();
 
 	// Helper function to push small WBPs into the overlay
 	UFUNCTION(BlueprintCallable, Category = "UI")
@@ -106,4 +115,7 @@ private:
 	// Listener for the WCOSkillComponent delegate
 	UFUNCTION()
 	void UpdateXPDisplay(int32 NewTotalXP);
+	
+	FTimerHandle AutosaveUITimerHandle;
+	void HideAutosaveIndicator();
 };

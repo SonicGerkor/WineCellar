@@ -153,6 +153,25 @@ void UWCOMasterUI::OpenSettingsMenu()
 	}
 }
 
+void UWCOMasterUI::ShowAutosaveIndicator()
+{
+	if (AutosaveOverlay)
+	{
+		AutosaveOverlay->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		
+		// Hide it exactly 2 seconds from now
+		GetWorld()->GetTimerManager().SetTimer(AutosaveUITimerHandle, this, &UWCOMasterUI::HideAutosaveIndicator, 2.0f, false);
+	}
+}
+
+void UWCOMasterUI::HideAutosaveIndicator()
+{
+	if (AutosaveOverlay)
+	{
+		AutosaveOverlay->SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
 void UWCOMasterUI::PushWidgetToOverlay(UUserWidget* NewWidget)
 {
 	if (ActiveViewOverlay && NewWidget)

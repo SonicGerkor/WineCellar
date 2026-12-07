@@ -48,21 +48,46 @@ void UWCOMainMenuWidget::NativeConstruct()
 	if (Btn_Credits) Btn_Credits->OnClicked.AddDynamic(this, &UWCOMainMenuWidget::OnCreditsClicked);
 	if (Btn_Quit) Btn_Quit->OnClicked.AddDynamic(this, &UWCOMainMenuWidget::OnQuitClicked);
 	
+	RefreshSaveButtons();
+}
+
+void UWCOMainMenuWidget::RefreshSaveButtons()
+{
+	bool bHasAnySave = false;
+	for (int32 SlotIndex = 1; SlotIndex <= 3; ++SlotIndex)
+	{
+		const FString TargetSlotString = FString::Printf(TEXT("CellarSlot_%d"), SlotIndex);
+		if (UGameplayStatics::DoesSaveGameExist(TargetSlotString, 0))
+		{
+			bHasAnySave = true;
+			break;
+		}
+	}
+
+	// 2. Toggle Load Game based on whether any save exists
+	if (Btn_LoadGame)
+	{
+		Btn_LoadGame->SetVisibility(bHasAnySave ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+
+	// 3. Toggle Continue based on GameInstance's latest slot (and verify that file still exists)
 	if (Btn_Continue)
 	{
-		if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
+		bool bCanContinue = false;
+		if (bHasAnySave)
 		{
-			if (GI->GetContinueSlotIndex() == -1)
+			if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 			{
-				Btn_Continue->SetVisibility(ESlateVisibility::Collapsed);
-				UE_LOG(LogTemp, Warning, TEXT("COLLAPSED"));
-			}
-			else
-			{
-				UE_LOG(LogTemp, Warning, TEXT("Visible"));
-				Btn_Continue->SetVisibility(ESlateVisibility::Visible);
+				const int32 ContinueIndex = GI->GetContinueSlotIndex();
+				if (ContinueIndex != -1)
+				{
+					const FString ContinueSlotString = FString::Printf(TEXT("CellarSlot_%d"), ContinueIndex);
+					bCanContinue = UGameplayStatics::DoesSaveGameExist(ContinueSlotString, 0);
+				}
 			}
 		}
+
+		Btn_Continue->SetVisibility(bCanContinue ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }
 
@@ -72,10 +97,32 @@ void UWCOMainMenuWidget::OnNewGameClicked()
 	{
 		if (UWCOSaveMenuWidget* SaveMenu = CreateWidget<UWCOSaveMenuWidget>(GetWorld(), SaveMenuClass))
 		{
-			// Add to viewport with a higher Z-Order so it draws on top of the main menu
+			// Initialize in New Game mode (false)
 			SaveMenu->AddToViewport(10); 
+			SaveMenu->InitializeMenu(false);
+			SaveMenu->OnMenuClosed.AddDynamic(this, &UWCOMainMenuWidget::RefreshSaveButtons);
 			
-			// Optional: Route gamepad focus to the Save Menu's Back button here
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				FInputModeUIOnly InputMode;
+				InputMode.SetWidgetToFocus(SaveMenu->TakeWidget());
+				PC->SetInputMode(InputMode);
+			}
+		}
+	}
+}
+
+void UWCOMainMenuWidget::OnLoadGameClicked()
+{
+	if (SaveMenuClass)
+	{
+		if (UWCOSaveMenuWidget* SaveMenu = CreateWidget<UWCOSaveMenuWidget>(GetWorld(), SaveMenuClass))
+		{
+			// Initialize in Load mode (true)
+			SaveMenu->AddToViewport(10); 
+			SaveMenu->InitializeMenu(true);
+			SaveMenu->OnMenuClosed.AddDynamic(this, &UWCOMainMenuWidget::RefreshSaveButtons);
+			
 			if (APlayerController* PC = GetOwningPlayer())
 			{
 				FInputModeUIOnly InputMode;
@@ -91,25 +138,6 @@ void UWCOMainMenuWidget::OnContinueClicked()
 	if (UWCOGameInstance* GI = Cast<UWCOGameInstance>(GetGameInstance()))
 	{
 		GI->ContinueLatestGame();
-	}
-}
-
-void UWCOMainMenuWidget::OnLoadGameClicked()
-{
-	if (SaveMenuClass)
-	{
-		if (UWCOSaveMenuWidget* SaveMenu = CreateWidget<UWCOSaveMenuWidget>(GetWorld(), SaveMenuClass))
-		{
-			SaveMenu->AddToViewport(10); 
-			
-			// Optional Gamepad Routing
-			if (APlayerController* PC = GetOwningPlayer())
-			{
-				FInputModeUIOnly InputMode;
-				InputMode.SetWidgetToFocus(SaveMenu->TakeWidget());
-				PC->SetInputMode(InputMode);
-			}
-		}
 	}
 }
 

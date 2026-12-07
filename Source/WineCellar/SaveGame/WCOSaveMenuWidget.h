@@ -10,10 +10,19 @@ class UWCOButtonWidget;
 class UWCOSavePromptWidget;
 class UWCOSaveSlotWidget;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSaveMenuClosedSignature);
+
 UCLASS()
 class WINECELLAR_API UWCOSaveMenuWidget : public UUserWidget
 {
 	GENERATED_BODY()
+	
+public:
+	
+	void InitializeMenu(bool bInLoadMode);
+	
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnSaveMenuClosedSignature OnMenuClosed;
 
 protected:
 	
@@ -40,6 +49,12 @@ private:
 	UFUNCTION() 
 	void OnAnySlotClicked(int32 ClickedSlotIndex);
 	
+	// The new listener for deletions
+	UFUNCTION()
+	void OnAnySlotDeleted(int32 ClickedSlotIndex);
+	
 	UFUNCTION() 
 	void OnBackClicked();
+	
+	bool bIsLoadMode = false;
 };

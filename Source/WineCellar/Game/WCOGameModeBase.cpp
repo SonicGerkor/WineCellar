@@ -7,6 +7,8 @@
 #include "WineCellar/FloorSpawner/WCOFloorSpawner.h"
 #include "WineCellar/SaveGame/WCOSaveGame.h"
 #include "WineCellar/Shelf/WCOShelfBase.h"
+#include "WineCellar/UI/WCOHUD.h"
+#include "WineCellar/UI/WCOMasterUI.h"
 
 AWCOGameModeBase::AWCOGameModeBase()
 {
@@ -66,12 +68,24 @@ void AWCOGameModeBase::BeginPlay()
 	}
 	
 	// 3. Start the autosave timer
-	GetWorld()->GetTimerManager().SetTimer(AutosaveTimerHandle, this, &AWCOGameModeBase::TriggerAutosave, 600.0f, true);
+	GetWorld()->GetTimerManager().SetTimer(AutosaveTimerHandle, this, &AWCOGameModeBase::TriggerAutosave, 300.0f, true);
 }
 
 void AWCOGameModeBase::TriggerAutosave()
 {
 	SaveCellarState();
+	
+	// 1. Flash the UI Indicator
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (const AWCOHUD* HUD = Cast<AWCOHUD>(PC->GetHUD()))
+		{
+			if (HUD->MasterUIInstance)
+			{
+				HUD->MasterUIInstance->ShowAutosaveIndicator();
+			}
+		}
+	}
 }
 
 void AWCOGameModeBase::SaveCellarState()

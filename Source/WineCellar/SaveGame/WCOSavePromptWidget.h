@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "WCOSavePromptWidget.generated.h"
 
+class UBorder;
 class UEditableTextBox;
 class UWCOButtonWidget;
 class UComboBoxString;
@@ -30,6 +31,9 @@ protected:
 	UEditableTextBox* Input_SaveName;
 	
 	UPROPERTY(meta = (BindWidget))
+	UBorder* Border_SaveName;
+	
+	UPROPERTY(meta = (BindWidget))
 	UComboBoxString* Dropdown_GameMode;
 
 	UPROPERTY(meta = (BindWidget))
@@ -42,6 +46,9 @@ private:
 	
 	int32 TargetSlotIndex = -1;
 
+	UFUNCTION()
+	void OnSaveNameTextChanged(const FText& Text);
+	
 	UFUNCTION() 
 	void OnConfirmClicked();
 	

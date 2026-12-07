@@ -353,18 +353,39 @@ FString AWCOShelfBase::GetQuotaDisplayName(const FWCOCategoryQuota& Quota) const
 	switch (ActiveMode)
 	{
 	case EWCOSortingMode::PerGrape:
-		return StaticEnum<EWineGrape>()->GetDisplayNameTextByValue(static_cast<int64>(Quota.GrapeTarget)).ToString();
-
+		{
+			// FindFirstObject searches memory directly without needing the /Script/ path
+			if (UEnum* EnumPtr = FindFirstObject<UEnum>(TEXT("EWineGrape")))
+			{
+				FString Value = EnumPtr->GetDisplayNameTextByValue(static_cast<int64>(Quota.GrapeTarget)).ToString();
+				return FString::Printf(TEXT("Grape: %s"), *Value);
+			}
+			break;
+		}
 	case EWCOSortingMode::PerRegion:
-		return StaticEnum<EWineRegion>()->GetDisplayNameTextByValue(static_cast<int64>(Quota.RegionTarget)).ToString();
-
+		{
+			if (UEnum* EnumPtr = FindFirstObject<UEnum>(TEXT("EWineRegion")))
+			{
+				FString Value = EnumPtr->GetDisplayNameTextByValue(static_cast<int64>(Quota.RegionTarget)).ToString();
+				return FString::Printf(TEXT("Region: %s"), *Value);
+			}
+			break;
+		}
 	case EWCOSortingMode::PerBottle:
-		return StaticEnum<EBottleStyle>()->GetDisplayNameTextByValue(static_cast<int64>(Quota.StyleTarget)).ToString();
-
+		{
+			if (UEnum* EnumPtr = FindFirstObject<UEnum>(TEXT("EBottleStyle")))
+			{
+				FString Value = EnumPtr->GetDisplayNameTextByValue(static_cast<int64>(Quota.StyleTarget)).ToString();
+				return FString::Printf(TEXT("Bottle Style: %s"), *Value);
+			}
+			break;
+		}
 	case EWCOSortingMode::None:
 	default:
 		return TEXT("Any Wine");
 	}
+	
+	return TEXT("Unknown");
 }
 
 void AWCOShelfBase::Highlight() {}
